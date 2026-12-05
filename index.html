@@ -74,6 +74,8 @@ let UI={tab:'c',content:null,soldier:null,filter:'all',q:'',openNote:null};
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j){M=j.M;DIRTY=new Set(j.D||[]);LAST=j.last||0}}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({M,D:[...DIRTY],last:LAST}))}catch(e){}}
 const live=a=>a.filter(x=>!x.del);
+const TOP=['רוני דנינו','רן מזרחי','לוטם מרדלר'];
+const SA=()=>{const a=S(),r=i=>{const k=TOP.indexOf((i.n||'').trim());return k<0?99:k};return a.map((x,i)=>[x,i]).sort((p,q)=>r(p[0])-r(q[0])||p[1]-q[1]).map(p=>p[0])};
 const S=()=>live(M.soldiers),C=()=>live(M.contents);
 function mark(c,s){return M.marks.find(m=>!m.del&&m.c===c&&m.s===s)}
 function dirty(k){DIRTY.add(k);save();scheduleFlush()}
@@ -229,7 +231,7 @@ function vSoldier(){
   return h;
 }
 function vAtt(){
-  const ss=S(),n=ss.filter(s=>s.att).length;
+  const ss=SA(),n=ss.filter(s=>s.att).length;
   let h=`<div class="card"><div class="big">${n}/${ss.length}</div><div class="muted">נוכחים</div></div>`;
   h+=ss.map(s=>`<div class="row" data-a="${s.id}" style="cursor:pointer"><div class="chk att ${s.att?'on':''}">${s.att?'✓':''}</div><div class="nm"><b>${esc(s.n)}</b></div></div>`).join('');
   h+=`<button class="btn sec w" id="cpa">העתק דוח נוכחות</button><button class="btn red w" id="rsa">איפוס נוכחות</button>`;
@@ -300,7 +302,7 @@ document.addEventListener('click',e=>{
   if(d.ndc&&sd){const cc=C().find(x=>x.id===d.ndc);saveNote(cc.t,sd.n,$('#nt').value);UI.openNote=null;render();return}
   if(id==='dels'&&sd){if(confirm('למחוק את '+sd.n+' מהרשימה?')){sd.del=true;M.marks.forEach(m=>{if(m.s===sd.n&&!m.del){m.del=true;DIRTY.add('M:'+m.id)}});dirty('S:'+sd.id);UI.soldier=null;render()}return}
   if(d.a){const s=S().find(x=>x.id===d.a);s.att=!s.att;dirty('S:'+s.id);render();return}
-  if(id==='cpa'){const ps=S().filter(s=>s.att).map(s=>s.n),ms=S().filter(s=>!s.att).map(s=>s.n);copy('_*מחלקה 1:*_\n*מליאה:* '+S().length+'\n*נוכחים:*\n'+ps.join('\n')+'\n\n*חסרים:*\n'+ms.join('\n'));return}
+  if(id==='cpa'){const ps=SA().filter(s=>s.att).map(s=>s.n),ms=SA().filter(s=>!s.att).map(s=>s.n);copy('_*מחלקה 1:*_\n*מליאה:* '+S().length+'\n\n*נוכחים:* '+ps.length+'\n'+ps.join('\n')+'\n\n*חסרים:* '+ms.length+'\n'+ms.join('\n'));return}
   if(id==='rsa'){if(confirm('לאפס את הנוכחות של כולם?')){S().forEach(s=>{if(s.att){s.att=false;DIRTY.add('S:'+s.id)}});save();scheduleFlush();render();toast('הנוכחות אופסה')}return}
   if(id==='cps'){copy(summaryText());return}
   if(id==='csv'){download();return}
