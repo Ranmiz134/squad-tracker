@@ -56,7 +56,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='2026-11-28.2';
+const BUILD='2026-12-05.1';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SHEET_ID='1pYnkQebL0CBtzvynBixIbYhWDD8Mz53QEIfxSx9jzpE';
@@ -232,7 +232,7 @@ function vAtt(){
   const ss=S(),n=ss.filter(s=>s.att).length;
   let h=`<div class="card"><div class="big">${n}/${ss.length}</div><div class="muted">נוכחים</div></div>`;
   h+=ss.map(s=>`<div class="row" data-a="${s.id}" style="cursor:pointer"><div class="chk att ${s.att?'on':''}">${s.att?'✓':''}</div><div class="nm"><b>${esc(s.n)}</b></div></div>`).join('');
-  h+=`<button class="btn sec w" id="cpa">העתק: מי חסר</button><button class="btn red w" id="rsa">איפוס נוכחות</button>`;
+  h+=`<button class="btn sec w" id="cpa">העתק דוח נוכחות</button><button class="btn red w" id="rsa">איפוס נוכחות</button>`;
   return h;
 }
 function vMore(){
@@ -300,7 +300,7 @@ document.addEventListener('click',e=>{
   if(d.ndc&&sd){const cc=C().find(x=>x.id===d.ndc);saveNote(cc.t,sd.n,$('#nt').value);UI.openNote=null;render();return}
   if(id==='dels'&&sd){if(confirm('למחוק את '+sd.n+' מהרשימה?')){sd.del=true;M.marks.forEach(m=>{if(m.s===sd.n&&!m.del){m.del=true;DIRTY.add('M:'+m.id)}});dirty('S:'+sd.id);UI.soldier=null;render()}return}
   if(d.a){const s=S().find(x=>x.id===d.a);s.att=!s.att;dirty('S:'+s.id);render();return}
-  if(id==='cpa'){const ms=S().filter(s=>!s.att).map(s=>s.n);copy('חסרים בנוכחות ('+ms.length+'):\n'+(ms.join('\n')||'כולם נוכחים'));return}
+  if(id==='cpa'){const ps=S().filter(s=>s.att).map(s=>s.n),ms=S().filter(s=>!s.att).map(s=>s.n);copy('_*מחלקה 1:*_\n*מליאה:* '+S().length+'\n*נוכחים:*\n'+ps.join('\n')+'\n\n*חסרים:*\n'+ms.join('\n'));return}
   if(id==='rsa'){if(confirm('לאפס את הנוכחות של כולם?')){S().forEach(s=>{if(s.att){s.att=false;DIRTY.add('S:'+s.id)}});save();scheduleFlush();render();toast('הנוכחות אופסה')}return}
   if(id==='cps'){copy(summaryText());return}
   if(id==='csv'){download();return}
