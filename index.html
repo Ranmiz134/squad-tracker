@@ -30,7 +30,7 @@ nav button.on{color:var(--g2);font-weight:700}
 .chk.on{background:var(--ok);border-color:var(--ok)}.chk.att.on{background:var(--ok)}
 .ic{border:0;background:#eef2ee;border-radius:10px;font-size:18px;padding:6px 9px}
 .ic.has{background:#fff3c4}
-input,textarea{width:100%;font:inherit;padding:11px;border:1px solid var(--ln);border-radius:10px;background:#fff;color:var(--tx)}
+input,textarea,select{width:100%;font:inherit;padding:11px;border:1px solid var(--ln);border-radius:10px;background:#fff;color:var(--tx)}
 textarea{min-height:64px;resize:vertical}
 label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 .btn{border:0;background:var(--g2);color:#fff;border-radius:12px;padding:12px 16px;font:inherit;font-weight:600}
@@ -48,6 +48,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 .toast{position:fixed;bottom:calc(90px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;z-index:20}
 .note{margin:-4px 0 8px}.big{font-size:28px;font-weight:700}
 .xl{display:block;padding:6px 2px;font-size:15px}.xl input{width:18px;height:18px;vertical-align:middle;margin-inline-end:6px}
+.lv small{white-space:normal!important}.lv.past{opacity:.55}.lv .tag{background:#ffe08a;color:#5a4300;border-radius:8px;padding:1px 7px;font-size:12px;margin-inline-start:6px}.sec3{margin:14px 2px 8px;font-size:16px}
 </style>
 </head>
 <body>
@@ -57,22 +58,22 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='2026-12-06.3';
+const BUILD='2026-12-06.4';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SHEET_ID='1pYnkQebL0CBtzvynBixIbYhWDD8Mz53QEIfxSx9jzpE';
 const HINT='ranmizrahi134@gmail.com';
 const SCOPE='https://www.googleapis.com/auth/spreadsheets';
 const KEY=DEMO?'squad.demo.v1':'squad.data.v1';
-const T_S='חיילים',T_C='תכנים',T_M='ביצוע';
+const T_S='חיילים',T_C='תכנים',T_M='ביצוע',T_L='יציאות';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>'n'+Math.random().toString(36).slice(2,9);
 
 /* ---------- model ---------- */
-let M={soldiers:[],contents:[],marks:[]},DIRTY=new Set(),LAST=0;
-let UI={tab:'c',content:null,soldier:null,filter:'all',q:'',openNote:null};
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j){M=j.M;DIRTY=new Set(j.D||[]);LAST=j.last||0}}catch(e){}}
+let M={soldiers:[],contents:[],marks:[],leaves:[]},DIRTY=new Set(),LAST=0;
+let UI={ld:{},tab:'c',content:null,soldier:null,filter:'all',q:'',openNote:null};
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j){M=j.M;M.leaves=M.leaves||[];DIRTY=new Set(j.D||[]);LAST=j.last||0}}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({M,D:[...DIRTY],last:LAST}))}catch(e){}}
 const live=a=>a.filter(x=>!x.del);
 const TOP=['רוני דנינו','רן מזרחי','לוטם מרדלר'];
@@ -127,11 +128,12 @@ function status(s){const d=$('#dot');d.className=s}
 function scheduleFlush(){clearTimeout(flushT);flushT=setTimeout(()=>sync(),900)}
 function rowVals(kind,x){
   if(kind==='S')return[x.n,x.pakal,x.weapon,x.pid,x.equip,x.notes,x.att?'נוכח':'',x.sight||''];
+  if(kind==='L')return[x.s,x.from,x.to,x.reason||'',x.note||''];
   if(kind==='C')return[x.t,x.created||''];
   return[x.c,x.s,x.done?'כן':'',x.note||''];
 }
-const TAB={S:T_S,C:T_C,M:T_M},LASTCOL={S:'H',C:'B',M:'D'};
-function find(k){const kind=k[0],id=k.slice(2);const arr=kind==='S'?M.soldiers:kind==='C'?M.contents:M.marks;return{kind,arr,x:arr.find(y=>y.id===id)}}
+const TAB={S:T_S,C:T_C,M:T_M,L:T_L},LASTCOL={S:'H',C:'B',M:'D',L:'E'};
+function find(k){const kind=k[0],id=k.slice(2);const arr=kind==='S'?M.soldiers:kind==='C'?M.contents:kind==='L'?M.leaves:M.marks;return{kind,arr,x:arr.find(y=>y.id===id)}}
 async function flush(){
   const keys=[...DIRTY];if(!keys.length)return;
   const upd=[],clr=[],apps=[];
@@ -150,17 +152,27 @@ async function flush(){
   for(const k of keys){DIRTY.delete(k);const{kind,arr,x}=find(k);if(x&&(x.del||(kind==='M'&&!x.done&&!x.note))){const i=arr.indexOf(x);if(i>=0)arr.splice(i,1)}}
   save();
 }
+let TABOK=false;
+async function ensureTabs(){if(TABOK)return;
+  const j=await api('?fields=sheets.properties.title');const have=(j.sheets||[]).map(x=>x.properties.title);
+  if(!have.includes(T_L)){
+    await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:[{addSheet:{properties:{title:T_L,rightToLeft:true}}}]})});
+    await api('/values/'+enc(q(T_L)+'!A1:E1')+'?valueInputOption=RAW',{method:'PUT',body:JSON.stringify({values:[['חייל','מתאריך','עד תאריך','סיבה','הערה']]})});
+  }
+  TABOK=true}
 async function pull(){
-  const rs=[q(T_S)+'!A2:H500',q(T_C)+'!A2:B500',q(T_M)+'!A2:D5000'].map(r=>'ranges='+enc(r)).join('&');
+  await ensureTabs();
+  const rs=[q(T_S)+'!A2:H500',q(T_C)+'!A2:B500',q(T_M)+'!A2:D5000',q(T_L)+'!A2:E2000'].map(r=>'ranges='+enc(r)).join('&');
   const j=await api('/values:batchGet?valueRenderOption=FORMATTED_VALUE&'+rs);
-  const [s,c,m]=j.valueRanges.map(v=>v.values||[]);
+  const [s,c,m,l]=j.valueRanges.map(v=>v.values||[]);
   const idBy=(arr)=>{const o={};arr.forEach(x=>{if(x.row)o[x.row]=x.id});return o};
-  const is=idBy(M.soldiers),ic=idBy(M.contents),im=idBy(M.marks);
+  const is=idBy(M.soldiers),ic=idBy(M.contents),im=idBy(M.marks),il=idBy(M.leaves);
   const cell=(r,i)=>String(r[i]==null?'':r[i]);
-  const N={soldiers:[],contents:[],marks:[]};
+  const N={soldiers:[],contents:[],marks:[],leaves:[]};
   s.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim())return;N.soldiers.push({id:is[row]||'s'+row,row,n:cell(r,0).trim(),pakal:cell(r,1),weapon:cell(r,2),pid:cell(r,3),equip:cell(r,4),notes:cell(r,5),att:cell(r,6).trim()!==''&&!/^(לא|0|false)$/i.test(cell(r,6).trim()),sight:cell(r,7)})});
   c.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim())return;N.contents.push({id:ic[row]||'c'+row,row,t:cell(r,0).trim(),created:cell(r,1)})});
   m.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim()||!cell(r,1).trim())return;const d=cell(r,2).trim();N.marks.push({id:im[row]||'m'+row,row,c:cell(r,0).trim(),s:cell(r,1).trim(),done:d!==''&&!/^(לא|0|false)$/i.test(d),note:cell(r,3)})});
+  l.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim()||!normD(cell(r,1)))return;N.leaves.push({id:il[row]||'l'+row,row,s:cell(r,0).trim(),from:normD(cell(r,1)),to:normD(cell(r,2))||normD(cell(r,1)),reason:cell(r,3),note:cell(r,4)})});
   if(DIRTY.size)return; // edits arrived during the read: keep local, next sync merges
   M=N;LAST=Date.now();save();
 }
@@ -236,6 +248,47 @@ function xcard(){const E=UI.exp;
   `+XF.map(f=>`<label class="xl"><input type="checkbox" data-xf="${f[0]}" ${E[f[0]]?'checked':''}> ${f[1]}</label>`).join('')+`<label class="xl"><input type="checkbox" data-xf="cont" ${E.cont?'checked':''}> תכנים (עמודה לכל תוכן)</label>
   <button class="btn sec w" id="xcp">העתק כרשימה</button><button class="btn w" id="xxl">הורד אקסל (xlsx)</button><button class="btn sec w" id="xcs">הורד CSV</button></div>`}
 
+/* ---------- leave requests ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const isoD=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const todayIso=()=>isoD(new Date());
+function weekRange(){const d=new Date();d.setHours(12,0,0,0);const s=new Date(d);s.setDate(d.getDate()-d.getDay());const e=new Date(s);e.setDate(s.getDate()+6);return[isoD(s),isoD(e)]}
+function normD(v){v=String(v||'').trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v);if(m)return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);m=/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})/.exec(v);if(m){let y=+m[3];if(y<100)y+=2000;return y+'-'+pad(+m[2])+'-'+pad(+m[1])}return''}
+const fmtD=i=>{const p=String(i).split('-');return p.length===3?(+p[2])+'/'+(+p[1]):i};
+const DAYN=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
+const dayN=i=>{const d=new Date(i+'T12:00:00');return isNaN(d)?'':DAYN[d.getDay()]};
+const fmtR=l=>l.from===l.to?dayN(l.from)+' '+fmtD(l.from):dayN(l.from)+' '+fmtD(l.from)+' עד '+dayN(l.to)+' '+fmtD(l.to);
+const LV=()=>live(M.leaves).slice().sort((a,b)=>a.from.localeCompare(b.from)||a.s.localeCompare(b.s));
+function leaveRow(l,nm){const t=todayIso();const past=l.to<t;const now=l.from<=t&&t<=l.to;
+  return`<div class="row lv ${past?'past':''}"><div class="nm"><b>${nm===false?'':esc(l.s)}${now?'<span class="tag">היום</span>':''}</b><small>${fmtR(l)}${l.reason?' · '+esc(l.reason):''}</small>${l.note?`<small>${esc(l.note)}</small>`:''}</div><button class="ic" data-ldel="${l.id}" aria-label="מחק">🗑</button></div>`}
+function boardCard(){const[ws,we]=weekRange();const a=LV().filter(l=>l.to>=ws&&l.from<=we);
+  const later=LV().filter(l=>l.from>we).length;
+  return`<div class="card"><b>🚪 יציאות השבוע${a.length?' ('+a.length+')':''}</b>`+(a.length?a.map(l=>leaveRow(l)).join('').replace(/class="row lv/g,'class="row lv" style="box-shadow:none;background:#f6f8f6;padding:9px;" data-x="1'):`<div class="muted" style="margin:6px 0">אין יציאות השבוע</div>`)+(later?`<div class="muted" style="margin-top:6px">עוד ${later} בקשות בשבועות הבאים</div>`:'')+`<button class="btn sec w" data-tab="l">כל הבקשות והוספה</button></div>`}
+function vLeaves(){
+  const d=UI.ld;if(d.f===undefined)d.f=todayIso();
+  const [ws,we]=weekRange(),t=todayIso();const all=LV();
+  const wk=all.filter(l=>l.to>=t&&l.from<=we),lt=all.filter(l=>l.from>we),ps=all.filter(l=>l.to<t).reverse().slice(0,15);
+  let h=`<div class="card"><b>בקשת יציאה חדשה</b>
+  <label>חייל</label><select data-ld="s"><option value="">בחר חייל</option>${SA().map(s=>`<option value="${esc(s.n)}" ${d.s===s.n?'selected':''}>${esc(s.n)}</option>`).join('')}</select>
+  <label>מתאריך</label><input type="date" data-ld="f" value="${esc(d.f||'')}">
+  <label>עד תאריך (אם ריק, יום אחד)</label><input type="date" data-ld="t" value="${esc(d.t||'')}">
+  <label>סיבה</label><input data-ld="r" value="${esc(d.r||'')}" placeholder="למשל חתונה, רופא">
+  <label>הערה (לא חובה)</label><input data-ld="n" value="${esc(d.n||'')}">
+  <button class="btn w" id="addl">הוסף בקשה</button></div>`;
+  h+=`<h3 class="sec3">השבוע (${wk.length})</h3>`+(wk.map(l=>leaveRow(l)).join('')||`<div class="card muted">אין</div>`);
+  h+=`<h3 class="sec3">בהמשך (${lt.length})</h3>`+(lt.map(l=>leaveRow(l)).join('')||`<div class="card muted">אין</div>`);
+  if(ps.length)h+=`<h3 class="sec3">עברו</h3>`+ps.map(l=>leaveRow(l)).join('');
+  return h;
+}
+function addLeave(){
+  const d=UI.ld,s=(d.s||'').trim(),f=normD(d.f),t=normD(d.t)||f;
+  if(!s){toast('בחר חייל');return}
+  if(!f){toast('בחר תאריך');return}
+  if(t<f){toast('תאריך הסיום לפני ההתחלה');return}
+  const l={id:uid(),s,from:f,to:t,reason:(d.r||'').trim(),note:(d.n||'').trim(),row:null};M.leaves.push(l);dirty('L:'+l.id);
+  UI.ld={};toast('נוסף');render();
+}
+
 /* ---------- views ---------- */
 function matches(s,qq){return!qq||s.n.toLowerCase().includes(qq.toLowerCase())}
 function vContents(){
@@ -276,6 +329,7 @@ function vSoldier(){
   if(cs.length){h+=`<h3 style="margin:14px 2px 8px">תכנים</h3>`+cs.slice().reverse().map(c=>{const m=mark(c.t,s.n);const d=m&&m.done;const open=UI.openNote===c.id+'|'+s.id;
     return`<div class="row"><div class="chk ${d?'on':''}" data-tc="${c.id}">${d?'✓':''}</div><div class="nm" data-tc="${c.id}"><b>${esc(c.t)}</b>${m&&m.note?`<small>${esc(m.note)}</small>`:''}</div><button class="ic ${m&&m.note?'has':''}" data-nc="${c.id}">📝</button></div>`+
     (open?`<div class="note"><textarea id="nt">${esc(m?m.note:'')}</textarea><button class="btn sec w" data-ndc="${c.id}">שמור</button></div>`:'')}).join('')}
+  {const ls=LV().filter(l=>l.s===s.n);h+=`<div class="card" style="margin-top:12px"><b>בקשות יציאה</b>`+(ls.length?ls.map(l=>leaveRow(l,false)).join(''):`<div class="muted" style="margin:6px 0">אין בקשות</div>`)+`<button class="btn sec w" data-addl="${s.id}">הוסף בקשה לחייל</button></div>`}
   h+=`<div class="card" style="margin-top:12px"><label style="margin-top:0">הערות</label><textarea data-fld="notes">${esc(s.notes)}</textarea></div>`;
   h+=`<button class="btn red w" id="dels">מחק חייל</button>`;
   return h;
@@ -298,11 +352,13 @@ function banner(){
   if(DEMO||hasTok())return'';
   return`<div class="banner">אין חיבור לגיליון. הנתונים המקומיים מוצגים${DIRTY.size?` (${DIRTY.size} שינויים ממתינים)`:''}.<button class="btn" id="bn">התחבר</button></div>`;
 }
-const TABS=[['c','📋','תכנים'],['s','🪖','חיילים'],['a','✅','נוכחות'],['m','⚙️','עוד']];
+const TABS=[['c','📋','תכנים'],['l','🚪','יציאות'],['s','🪖','חיילים'],['a','✅','נוכחות'],['m','⚙️','עוד']];
 function render(){
+  const ae=document.activeElement;if(ae&&ae.dataset&&ae.dataset.ld!==undefined&&ae.tagName!=='SELECT')return;
   const y=window.scrollY;
   let h=banner();
-  if(UI.tab==='c')h+=UI.content?vContent():vContents();
+  if(UI.tab==='c')h+=UI.content?vContent():boardCard()+vContents();
+  else if(UI.tab==='l')h+=vLeaves();
   else if(UI.tab==='s')h+=UI.soldier?vSoldier():vSoldiers();
   else if(UI.tab==='a')h+=vAtt();
   else h+=vMore();
@@ -327,16 +383,19 @@ function saveNote(cName,sName,val){const m=mark(cName,sName);if(!m&&!val.trim())
 function renameSoldier(s,nn){
   nn=nn.trim();if(!nn||nn===s.n)return;
   if(S().some(x=>x!==s&&x.n===nn)){toast('שם כבר קיים');return}
-  M.marks.forEach(m=>{if(!m.del&&m.s===s.n){m.s=nn;DIRTY.add('M:'+m.id)}});s.n=nn;dirty('S:'+s.id);render();
+  M.marks.forEach(m=>{if(!m.del&&m.s===s.n){m.s=nn;DIRTY.add('M:'+m.id)}});M.leaves.forEach(l=>{if(!l.del&&l.s===s.n){l.s=nn;DIRTY.add('L:'+l.id)}});s.n=nn;dirty('S:'+s.id);render();
 }
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.xf;if(k)UI.exp[k]=e.target.checked});
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-tab],[data-xp],[data-c],[data-t],[data-n],[data-nd],[data-f],[data-sv],[data-tc],[data-nc],[data-ndc],[data-a],button,.banner button');if(!t)return;
+  const t=e.target.closest('[data-tab],[data-xp],[data-c],[data-t],[data-n],[data-nd],[data-f],[data-sv],[data-tc],[data-nc],[data-ndc],[data-a],[data-ldel],[data-addl],button,.banner button');if(!t)return;
   const d=t.dataset,id=t.id;
   if(d.xp){const p=XP[d.xp];Object.keys(UI.exp).forEach(k=>UI.exp[k]=p.includes(k));render();return}
   if(id==='xcp'){copy(xtext());return}
   if(id==='xxl'){dl(xlsx(),'חיילים-ייצוא.xlsx');return}
   if(id==='xcs'){dl(new Blob([xcsv()],{type:'text/csv;charset=utf-8'}),'חיילים-ייצוא.csv');return}
+  if(d.ldel){const l=M.leaves.find(x=>x.id===d.ldel);if(l&&confirm('למחוק את הבקשה של '+l.s+' ('+fmtR(l)+')?')){l.del=true;dirty('L:'+l.id);render()}return}
+  if(d.addl){const s0=S().find(x=>x.id===d.addl);UI.ld={s:s0?s0.n:''};UI.tab='l';UI.soldier=null;render();window.scrollTo(0,0);return}
+  if(id==='addl')return addLeave();
   if(d.tab){UI.tab=d.tab;UI.openNote=null;if(d.tab==='c')UI.content=null;if(d.tab==='s')UI.soldier=null;render();window.scrollTo(0,0);return}
   if(id==='bn'||id==='con'){hasTok()?sync():connect();return}
   if(id==='addc')return addContent();
@@ -372,6 +431,7 @@ document.addEventListener('change',e=>{
     if(f==='n'){renameSoldier(s,el.value);return}
     s[f]=el.value;dirty('S:'+s.id)}
 });
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const k=e.target.dataset&&e.target.dataset.ld;if(k)UI.ld[k]=e.target.value}));
 document.addEventListener('input',e=>{if(e.target.id==='srch'){UI.q=e.target.value;const p=e.target.selectionStart;render();const el=$('#srch');el.focus();el.setSelectionRange(p,p)}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='newc')addContent();if(e.key==='Enter'&&e.target.id==='news')addSoldier()});
 $('#rf').onclick=()=>{if(DEMO)return;hasTok()?sync():connect()};
@@ -390,6 +450,7 @@ if(DEMO&&!M.soldiers.length){
   [['ירי אישי',9],['עזרה ראשונה',6],['ניווט',3]].forEach((c,i)=>{M.contents.push({id:'c'+i,row:i+2,t:c[0],created:'2026-11-29'});names.slice(0,c[1]).forEach((n,j)=>M.marks.push({id:'m'+i+'_'+j,row:0,c:c[0],s:n,done:true,note:''}))});
   M.marks.push({id:'mx',row:0,c:'עזרה ראשונה',s:'נדב שרון',done:false,note:'צריך לחזור על חסימת דימום'});
 }
+if(DEMO&&!M.leaves.length){const dd=n=>{const x=new Date();x.setDate(x.getDate()+n);return isoD(x)};[['דני כהן',0,1,'חתונה של אח'],['יובל לוי',2,2,'תור לרופא'],['גל מזרחי',3,5,'אירוע משפחתי'],['נדב שרון',10,12,'טיול'],['איתי ברק',-6,-5,'בדיקה']].forEach((a,i)=>M.leaves.push({id:'l'+i,row:0,s:a[0],from:dd(a[1]),to:dd(a[2]),reason:a[3],note:''}))}
 if(!DEMO)load();
 render();
 if('serviceWorker' in navigator&&!DEMO)navigator.serviceWorker.register('sw.js').catch(()=>{});
