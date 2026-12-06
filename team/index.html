@@ -57,7 +57,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='team-2026-12-06.1';
+const BUILD='team-2026-12-06.2';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SCOPE='https://www.googleapis.com/auth/drive.file';
@@ -78,6 +78,10 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify({M,D:[...DIRTY],last
 const live=a=>a.filter(x=>!x.del);
 const SA=()=>S();
 const S=()=>live(M.soldiers),C=()=>live(M.contents);
+const PK=['קלע','מטול','חובש','נהג','מפקד','רחפן'];
+const pkParse=v=>String(v||'').split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+const pkSplit=s=>{const a=pkParse(s.pakal);return{on:PK.filter(p=>a.includes(p)),other:a.filter(x=>!PK.includes(x))}};
+function pkSave(s,on,other){s.pakal=PK.filter(p=>on.includes(p)).concat(other).join(', ');dirty('S:'+s.id)}
 function mark(c,s){return M.marks.find(m=>!m.del&&m.c===c&&m.s===s)}
 function dirty(k){DIRTY.add(k);save();scheduleFlush()}
 function getMark(c,s,create){let m=mark(c,s);if(!m&&create){m={id:uid(),c,s,done:false,note:'',row:null};M.marks.push(m)}return m}
@@ -290,7 +294,7 @@ function vSoldier(){
   const s=S().find(x=>x.id===UI.soldier);if(!s){UI.soldier=null;return vSoldiers()}
   let h=`<div class="top"><button class="back" id="back">›</button><h2>${esc(s.n)}</h2></div><div class="card">
   <label>שם</label><input data-fld="n" value="${esc(s.n)}">
-  <label>פק"ל</label><textarea data-fld="pakal">${esc(s.pakal)}</textarea>
+  <label>פק"ל</label>${(()=>{const k=pkSplit(s);return PK.map(p=>`<label class="xl"><input type="checkbox" data-pk="${p}" ${k.on.includes(p)?'checked':''}> ${p}</label>`).join('')+`<label>אחר (טקסט חופשי)</label><input data-pko value="${esc(k.other.join(', '))}">`})()}
   <label>נשק (מספר)</label><input data-fld="weapon" value="${esc(s.weapon)}">
   <label>כוונת (מספר)</label><input data-fld="sight" value="${esc(s.sight)}">
   <label>מספר אישי</label><input data-fld="pid" value="${esc(s.pid)}" inputmode="numeric"></div>
@@ -390,6 +394,10 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target;
+  if(el.dataset&&(el.dataset.pk||el.dataset.pko!==undefined)){const s=S().find(x=>x.id===UI.soldier);if(!s)return;const k=pkSplit(s);
+    if(el.dataset.pk){const on=k.on.filter(p=>p!==el.dataset.pk);if(el.checked)on.push(el.dataset.pk);pkSave(s,on,k.other)}
+    else pkSave(s,k.on,pkParse(el.value));
+    render();return}
   if(el.id==='pltm'){PLT=el.value.trim();if(!DEMO)localStorage.setItem(KP+'plt',PLT);toast('נשמר');return}
   if(el.dataset&&el.dataset.fld){const s=S().find(x=>x.id===UI.soldier);if(!s)return;const f=el.dataset.fld;
     if(f==='n'){renameSoldier(s,el.value);return}
