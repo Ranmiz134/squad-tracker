@@ -58,11 +58,12 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='2026-12-06.4';
+const BUILD='2026-12-06.5';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SHEET_ID='1pYnkQebL0CBtzvynBixIbYhWDD8Mz53QEIfxSx9jzpE';
-const HINT='ranmizrahi134@gmail.com';
+try{if(localStorage.getItem('squad.signed')==='1'&&!localStorage.getItem('squad.v2'))localStorage.setItem('squad.hint','ranmizrahi134@gmail.com');localStorage.setItem('squad.v2','1')}catch(e){}
+const HINT=localStorage.getItem('squad.hint')||undefined;
 const SCOPE='https://www.googleapis.com/auth/spreadsheets';
 const KEY=DEMO?'squad.demo.v1':'squad.data.v1';
 const T_S='חיילים',T_C='תכנים',T_M='ביצוע',T_L='יציאות';
