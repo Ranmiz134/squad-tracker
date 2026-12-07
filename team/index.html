@@ -59,10 +59,10 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='team-2026-12-06.4';
+const BUILD='team-2026-12-07.1';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
-const SCOPE='https://www.googleapis.com/auth/drive.file openid email profile';
+const SCOPE='https://www.googleapis.com/auth/spreadsheets openid email profile';
 const KP=DEMO?'squadteam.demo.':'squadteam.';
 const KEY=KP+'data.v1';
 let SID=DEMO?'demo':(localStorage.getItem(KP+'sheet')||'');
@@ -150,7 +150,7 @@ async function linkSheet(){
   const id=sidFrom(($('#lnk')||{}).value);if(!id){toast('הדביקו קישור לגיליון');return}
   const v=(($('#plt')||{}).value||PLT||'').trim();if(!v){toast('כתבו איזו מחלקה');return}
   PLT=v;localStorage.setItem(KP+'plt',PLT);
-  try{status('busy');await signIn('');SID=id;localStorage.setItem(KP+'sheet',SID);await api('?fields=spreadsheetId');await sync()}catch(e){SID='';localStorage.removeItem(KP+'sheet');status('off');toast('לא ניתן לפתוח את הגיליון הזה');render()}
+  try{status('busy');await signIn('');SID=id;localStorage.setItem(KP+'sheet',SID);await api('?fields=spreadsheetId');await sync()}catch(e){SID='';localStorage.removeItem(KP+'sheet');status('off');toast('לא ניתן לפתוח את הגיליון: '+String(e.message).slice(0,60));render()}
 }
 function vOnb(){return`<div class="card"><div class="big" style="font-size:22px">ברוכים הבאים</div>
   <div class="muted" style="margin:8px 0">האפליקציה שומרת את הנתונים בגיליון Google פרטי בחשבון שלך. אף אחד אחר לא רואה אותם.</div>
