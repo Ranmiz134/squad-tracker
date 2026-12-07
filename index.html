@@ -59,7 +59,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='2026-12-07.6';
+const BUILD='2026-12-07.7';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SHEET_ID='1pYnkQebL0CBtzvynBixIbYhWDD8Mz53QEIfxSx9jzpE';
@@ -120,6 +120,8 @@ async function signIn(prompt){
   });
 }
 const hasTok=()=>TOK&&Date.now()<TOKEXP;
+let LASTERR='';
+const errTxt=m=>/403|permission|PERMISSION/.test(m)?'אין הרשאה לגיליון. בהתחברות יש לסמן את כל ההרשאות, והגיליון צריך להיות משותף עם המייל הזה.':/404|not found/i.test(m)?'הגיליון לא נמצא.':String(m).slice(0,80);
 async function connect(){
   if(DEMO)return;
   try{status('busy');await signIn('');await sync()}catch(e){status('off');toast(e.message==='popup_closed'?'ההתחברות בוטלה':'ההתחברות נכשלה')}
@@ -204,8 +206,8 @@ async function sync(){
   if(syncing){again=true;return}
   if(!hasTok()){status('off');render();return}
   syncing=true;status('busy');
-  try{await ensureTabs();await flush();await pull();status('ok')}
-  catch(e){status(e.message==='noauth'?'off':'off');if(e.message!=='noauth')toast('שגיאת סנכרון: '+e.message.slice(0,60))}
+  try{await ensureTabs();await flush();await pull();LASTERR='';status('ok')}
+  catch(e){status('off');LASTERR=e.message==='noauth'?'':e.message;if(e.message!=='noauth')toast('שגיאת סנכרון: '+e.message.slice(0,60))}
   syncing=false;render();
   if(again){again=false;scheduleFlush()}
 }
@@ -398,7 +400,7 @@ function vMore(){
   <div class="card muted">גרסה ${BUILD}</div>`;
 }
 function banner(){
-  if(DEMO||hasTok())return'';
+  if(DEMO)return'';if(hasTok())return LASTERR?`<div class="banner">הסנכרון נכשל. ${esc(errTxt(LASTERR))}<button class="btn" id="bn2">התחבר מחדש עם הרשאות</button></div>`:'';
   return`<div class="banner">אין חיבור לגיליון. הנתונים המקומיים מוצגים${DIRTY.size?` (${DIRTY.size} שינויים ממתינים)`:''}.<button class="btn" id="bn">התחבר</button></div>`;
 }
 const TABS=[['c','📋','תכנים'],['l','🚪','יציאות'],['s','🪖','חיילים'],['a','✅','נוכחות'],['m','⚙️','עוד']];
@@ -453,6 +455,7 @@ document.addEventListener('click',e=>{
   if(d.addl){const s0=S().find(x=>x.id===d.addl);UI.ld={s:s0?s0.n:''};UI.tab='l';UI.soldier=null;render();window.scrollTo(0,0);return}
   if(id==='addl')return addLeave();
   if(d.tab){UI.edit=null;UI.draft=null;UI.logOpen=false;UI.tab=d.tab;UI.openNote=null;if(d.tab==='c')UI.content=null;if(d.tab==='s')UI.soldier=null;render();window.scrollTo(0,0);return}
+  if(id==='bn2'){signIn('consent').then(()=>sync()).catch(()=>toast('ההתחברות נכשלה'));return}
   if(id==='bn'||id==='con'){hasTok()?sync():connect();return}
   if(id==='addc')return addContent();
   if(id==='adds')return addSoldier();
