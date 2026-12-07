@@ -59,7 +59,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='team-2026-12-07.3';
+const BUILD='team-2026-12-07.4';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SCOPE='https://www.googleapis.com/auth/spreadsheets openid email profile';
@@ -166,12 +166,12 @@ let flushT=null,syncing=false,again=false;
 function status(s){const d=$('#dot');d.className=s}
 function scheduleFlush(){clearTimeout(flushT);flushT=setTimeout(()=>sync(),900)}
 function rowVals(kind,x){
-  if(kind==='S')return[x.n,x.pakal,x.weapon,x.pid,x.equip,x.notes,x.att?'נוכח':'',x.sight||'',x.by||'',x.at||'',x.an||''];
+  if(kind==='S')return[x.n,x.pakal,x.weapon,x.pid,x.equip,x.notes,x.att?'נוכח':'',x.sight||'',x.by||'',x.at||'',x.an||'',x.trij||'',x.aq||''];
   if(kind==='L')return[x.s,x.from,x.to,x.reason||'',x.note||''];
   if(kind==='C')return[x.t,x.created||''];
   return[x.c,x.s,x.done?'כן':'',x.note||''];
 }
-const TAB={S:T_S,C:T_C,M:T_M,L:T_L},LASTCOL={S:'K',C:'B',M:'D',L:'E'};
+const TAB={S:T_S,C:T_C,M:T_M,L:T_L},LASTCOL={S:'M',C:'B',M:'D',L:'E'};
 function find(k){const kind=k[0],id=k.slice(2);const arr=kind==='S'?M.soldiers:kind==='C'?M.contents:kind==='L'?M.leaves:M.marks;return{kind,arr,x:arr.find(y=>y.id===id)}}
 async function flushLog(){
   if(!(M.logq&&M.logq.length))return;
@@ -203,21 +203,21 @@ async function ensureTabs(){if(TABOK)return;
   const j=await api('?fields=sheets.properties.title');const have=(j.sheets||[]).map(x=>x.properties.title);
   const reqs=[T_L,T_G].filter(t=>!have.includes(t)).map(t=>({addSheet:{properties:{title:t,rightToLeft:true}}}));
   if(reqs.length)await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:reqs})});
-  const hd=[{range:q(T_S)+'!I1:K1',values:[['עודכן ע"י','עודכן ב','הערת נוכחות']]}];
+  const hd=[{range:q(T_S)+'!I1:M1',values:[['עודכן ע"י','עודכן ב','הערת נוכחות',"כוונת טריג'יקון (מספר)",'כוונת אקילה (מספר)']]}];
   if(!have.includes(T_L))hd.push({range:q(T_L)+'!A1:E1',values:[['חייל','מתאריך','עד תאריך','סיבה','הערה']]});
   if(!have.includes(T_G))hd.push({range:q(T_G)+'!A1:G1',values:[['זמן','משתמש','סוג','פריט','שדה','ערך ישן','ערך חדש']]});
   await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:hd})});
   TABOK=true}
 async function pull(){
   await ensureTabs();
-  const rs=[q(T_S)+'!A2:K500',q(T_C)+'!A2:B500',q(T_M)+'!A2:D5000',q(T_L)+'!A2:E2000',q(T_G)+'!A2:G6000'].map(r=>'ranges='+enc(r)).join('&');
+  const rs=[q(T_S)+'!A2:M500',q(T_C)+'!A2:B500',q(T_M)+'!A2:D5000',q(T_L)+'!A2:E2000',q(T_G)+'!A2:G6000'].map(r=>'ranges='+enc(r)).join('&');
   const j=await api('/values:batchGet?valueRenderOption=FORMATTED_VALUE&'+rs);
   const [s,c,m,l,lg]=j.valueRanges.map(v=>v.values||[]);
   const idBy=(arr)=>{const o={};arr.forEach(x=>{if(x.row)o[x.row]=x.id});return o};
   const is=idBy(M.soldiers),ic=idBy(M.contents),im=idBy(M.marks),il=idBy(M.leaves);
   const cell=(r,i)=>String(r[i]==null?'':r[i]);
   const N={soldiers:[],contents:[],marks:[],leaves:[],log:[],logq:M.logq||[]};
-  s.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim())return;N.soldiers.push({id:is[row]||'s'+row,row,n:cell(r,0).trim(),pakal:cell(r,1),weapon:cell(r,2),pid:cell(r,3),equip:cell(r,4),notes:cell(r,5),att:cell(r,6).trim()!==''&&!/^(לא|0|false)$/i.test(cell(r,6).trim()),sight:cell(r,7),by:cell(r,8),at:cell(r,9),an:cell(r,10)})});
+  s.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim())return;N.soldiers.push({id:is[row]||'s'+row,row,n:cell(r,0).trim(),pakal:cell(r,1),weapon:cell(r,2),pid:cell(r,3),equip:cell(r,4),notes:cell(r,5),att:cell(r,6).trim()!==''&&!/^(לא|0|false)$/i.test(cell(r,6).trim()),sight:cell(r,7),by:cell(r,8),at:cell(r,9),an:cell(r,10),trij:cell(r,11),aq:cell(r,12)})});
   c.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim())return;N.contents.push({id:ic[row]||'c'+row,row,t:cell(r,0).trim(),created:cell(r,1)})});
   m.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim()||!cell(r,1).trim())return;const d=cell(r,2).trim();N.marks.push({id:im[row]||'m'+row,row,c:cell(r,0).trim(),s:cell(r,1).trim(),done:d!==''&&!/^(לא|0|false)$/i.test(d),note:cell(r,3)})});
   l.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim()||!normD(cell(r,1)))return;N.leaves.push({id:il[row]||'l'+row,row,s:cell(r,0).trim(),from:normD(cell(r,1)),to:normD(cell(r,2))||normD(cell(r,1)),reason:cell(r,3),note:cell(r,4)})});
@@ -255,9 +255,9 @@ function download(){const b=new Blob([csv()],{type:'text/csv;charset=utf-8'});co
 
 
 /* ---------- export ---------- */
-const XF=[['pid','מספר אישי'],['weapon','מספר נשק'],['sight','כוונת'],['pakal','פק"ל'],['equip','ציוד חתום'],['notes','הערות'],['att','נוכחות']];
-UI.exp={pid:true,weapon:false,sight:false,pakal:false,equip:false,notes:false,att:false,cont:false};
-const XP={pid:['pid'],equip:['equip'],pakal:['pakal'],weapon:['weapon'],sight:['sight'],all:['pid','weapon','sight','pakal','equip','notes','att','cont']};
+const XF=[['pid','מספר אישי'],['weapon','מספר נשק'],['sight','כוונת'],['trij',"כוונת טריג'יקון"],['aq','כוונת אקילה'],['pakal','פק"ל'],['equip','ציוד חתום'],['notes','הערות'],['att','נוכחות']];
+UI.exp={pid:true,weapon:false,sight:false,trij:false,aq:false,pakal:false,equip:false,notes:false,att:false,cont:false};
+const XP={pid:['pid'],equip:['equip'],pakal:['pakal'],weapon:['weapon'],sight:['sight'],all:['pid','weapon','sight','trij','aq','pakal','equip','notes','att','cont']};
 function xsel(){const k=XF.filter(f=>UI.exp[f[0]]);return k}
 function xcols(){const f=xsel();const cs=UI.exp.cont?C():[];
   const head=['שם'].concat(f.map(x=>x[1])).concat(cs.map(c=>c.t));
@@ -299,7 +299,7 @@ function xcard(){const E=UI.exp;
 
 function saveEdit(){
   const s=S().find(x=>x.id===UI.edit),d=UI.draft;if(!s||!d){UI.edit=null;UI.draft=null;render();return}
-  const LB={pakal:'פק"ל',weapon:'נשק',sight:'כוונת',pid:'מספר אישי',equip:'ציוד חתום',notes:'הערות'};
+  const LB={pakal:'פק"ל',weapon:'נשק',sight:'כוונת',trij:"כוונת טריג'יקון",aq:'כוונת אקילה',pid:'מספר אישי',equip:'ציוד חתום',notes:'הערות'};
   const nn=(d.n||'').trim();
   if(nn&&nn!==s.n&&S().some(x=>x!==s&&x.n===nn)){toast('שם כבר קיים');return}
   Object.keys(LB).forEach(k=>{const nv=d[k]==null?'':d[k];if(String(s[k]||'')!==String(nv)){const ov=s[k];s[k]=nv;touchS(s,LB[k],ov,nv)}});
@@ -390,12 +390,13 @@ function vSoldier(){
   let h=`<div class="top"><button class="back" id="back">›</button><h2>${esc(s.n)}</h2>${ed?`<button class="btn" id="svs">שמור</button><button class="btn sec" id="cnl">בטל</button>`:`<button class="btn sec" id="edt">✏️ עריכה</button>`}</div>`;
   h+=s.at?`<div class="muted" style="margin:-4px 2px 8px">עודכן לאחרונה: ${esc(s.by||'לא ידוע')} · ${fmtT(s.at)} · <a href="#" data-slog="${s.id}">היסטוריה</a></div>`:`<div class="muted" style="margin:-4px 2px 8px"><a href="#" data-slog="${s.id}">היסטוריית שינויים</a></div>`;
   if(!ed){
-    h+=`<div class="card">`+[['פק"ל',pkParse(s.pakal).join(', ')],['נשק (מספר)',s.weapon],['כוונת (מספר)',s.sight],['מספר אישי',s.pid]].map(f=>`<div class="kv"><span>${f[0]}</span><b>${esc(f[1])||'-'}</b></div>`).join('')+`</div><div class="card"><span class="muted">ציוד חתום</span><div class="pre">${esc(s.equip)||'-'}</div></div>`;
+    h+=`<div class="card">`+[['פק"ל',pkParse(s.pakal).join(', ')],['נשק (מספר)',s.weapon],['כוונת (מספר)',s.sight]].concat(pkParse(s.pakal).includes('קלע')||s.trij||s.aq?[["כוונת טריג'יקון (מספר)",s.trij],['כוונת אקילה (מספר)',s.aq]]:[],[['מספר אישי',s.pid]]).map(f=>`<div class="kv"><span>${f[0]}</span><b>${esc(f[1])||'-'}</b></div>`).join('')+`</div><div class="card"><span class="muted">ציוד חתום</span><div class="pre">${esc(s.equip)||'-'}</div></div>`;
   }else{
     h+=`<div class="card"><label style="margin-top:0">שם</label><input data-fld="n" value="${esc(D.n)}">
   <label>פק"ל</label>${(()=>{const k=pkSplit(D);return PK.map(p=>`<label class="xl"><input type="checkbox" data-pk="${p}" ${k.on.includes(p)?'checked':''}> ${p}</label>`).join('')+`<label>אחר (טקסט חופשי)</label><input data-pko value="${esc(k.other.join(', '))}">`})()}
   <label>נשק (מספר)</label><input data-fld="weapon" value="${esc(D.weapon)}">
   <label>כוונת (מספר)</label><input data-fld="sight" value="${esc(D.sight)}">
+  ${pkSplit(D).on.includes('קלע')?`<label>כוונת טריג'יקון (מספר)</label><input data-fld="trij" value="${esc(D.trij)}"><label>כוונת אקילה (מספר)</label><input data-fld="aq" value="${esc(D.aq)}">`:''}
   <label>מספר אישי</label><input data-fld="pid" value="${esc(D.pid)}" inputmode="numeric"></div>
   <div class="card"><label style="margin-top:0">ציוד חתום</label><textarea data-fld="equip">${esc(D.equip)}</textarea></div>`;
   }
@@ -470,7 +471,7 @@ document.addEventListener('click',e=>{
   if(id==='xxl'){dl(xlsx(),'חיילים-ייצוא.xlsx');return}
   if(id==='xcs'){dl(new Blob([xcsv()],{type:'text/csv;charset=utf-8'}),'חיילים-ייצוא.csv');return}
   if(d.slog!==undefined){e.preventDefault();const s0=S().find(x=>x.id===d.slog);UI.logOpen=true;UI.logS=s0?s0.n:null;render();window.scrollTo(0,0);return}
-  if(id==='edt'){const s0=S().find(x=>x.id===UI.soldier);if(s0){UI.edit=s0.id;UI.draft={n:s0.n,pakal:s0.pakal||'',weapon:s0.weapon||'',sight:s0.sight||'',pid:s0.pid||'',equip:s0.equip||'',notes:s0.notes||''};render()}return}
+  if(id==='edt'){const s0=S().find(x=>x.id===UI.soldier);if(s0){UI.edit=s0.id;UI.draft={n:s0.n,pakal:s0.pakal||'',weapon:s0.weapon||'',sight:s0.sight||'',trij:s0.trij||'',aq:s0.aq||'',pid:s0.pid||'',equip:s0.equip||'',notes:s0.notes||''};render()}return}
   if(id==='cnl'){UI.edit=null;UI.draft=null;render();return}
   if(id==='svs'){saveEdit();return}
   if(id==='logb'){UI.logOpen=false;UI.logS=null;render();return}
@@ -484,7 +485,7 @@ document.addEventListener('click',e=>{
   if(id==='bn'||id==='con'){hasTok()?sync():connect();return}
   if(id==='addc')return addContent();
   if(id==='adds')return addSoldier();
-  if(id==='back'){if(UI.edit&&UI.draft){const s0=S().find(x=>x.id===UI.edit);if(s0&&['n','pakal','weapon','sight','pid','equip','notes'].some(k=>String(UI.draft[k]||'')!==String(s0[k]||''))&&!confirm('לבטל את השינויים שלא נשמרו?'))return}UI.edit=null;UI.draft=null;UI.content=null;UI.soldier=null;UI.openNote=null;UI.logOpen=false;render();return}
+  if(id==='back'){if(UI.edit&&UI.draft){const s0=S().find(x=>x.id===UI.edit);if(s0&&['n','pakal','weapon','sight','trij','aq','pid','equip','notes'].some(k=>String(UI.draft[k]||'')!==String(s0[k]||''))&&!confirm('לבטל את השינויים שלא נשמרו?'))return}UI.edit=null;UI.draft=null;UI.content=null;UI.soldier=null;UI.openNote=null;UI.logOpen=false;render();return}
   if(d.c){UI.content=d.c;UI.filter='all';UI.openNote=null;render();window.scrollTo(0,0);return}
   const c=C().find(x=>x.id===UI.content);
   if(d.f){UI.filter=d.f;render();return}
