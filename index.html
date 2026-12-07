@@ -59,7 +59,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='2026-12-07.10';
+const BUILD='2026-12-07.11';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SHEET_ID='1pYnkQebL0CBtzvynBixIbYhWDD8Mz53QEIfxSx9jzpE';
@@ -143,13 +143,13 @@ function status(s){const d=$('#dot');d.className=s}
 function scheduleFlush(){clearTimeout(flushT);flushT=setTimeout(()=>sync(),900)}
 function rowVals(kind,x){
   if(kind==='S')return[x.n,x.pakal,x.weapon,x.pid,x.equip,x.notes,x.att?'נוכח':'',x.sight||'',x.by||'',x.at||'',x.an||'',x.trij||'',x.aq||'',x.sm||''];
-  if(kind==='P')return[x.name,x.shifts||'',x.roles||''];
+  if(kind==='P')return[x.name,x.shifts||'',x.roles||'',(x.wt===undefined||x.wt===null)?'':x.wt];
   if(kind==='R')return[x.d,x.p,x.sh,x.i,x.role||'',x.s||''];
   if(kind==='L')return[x.s,x.from,x.to,x.reason||'',x.note||''];
   if(kind==='C')return[x.t,x.created||''];
   return[x.c,x.s,x.done?'כן':'',x.note||''];
 }
-const TAB={S:T_S,C:T_C,M:T_M,L:T_L,P:T_P,R:T_R},LASTCOL={S:'N',C:'B',M:'D',L:'E',P:'C',R:'F'};
+const TAB={S:T_S,C:T_C,M:T_M,L:T_L,P:T_P,R:T_R},LASTCOL={S:'N',C:'B',M:'D',L:'E',P:'D',R:'F'};
 function find(k){const kind=k[0],id=k.slice(2);const arr=kind==='S'?M.soldiers:kind==='C'?M.contents:kind==='L'?M.leaves:kind==='P'?M.posts:kind==='R'?M.rost:M.marks;return{kind,arr,x:arr.find(y=>y.id===id)}}
 async function flushLog(){
   if(!(M.logq&&M.logq.length))return;
@@ -183,14 +183,14 @@ async function ensureTabs(){if(TABOK)return;
   if(reqs.length)await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:reqs})});
   const hd=[{range:q(T_S)+'!I1:N1',values:[['עודכן ע"י','עודכן ב','הערת נוכחות',"כוונת טריג'יקון (מספר)",'כוונת אקילה (מספר)','דגם כוונת']]}];
   if(!have.includes(T_L))hd.push({range:q(T_L)+'!A1:E1',values:[['חייל','מתאריך','עד תאריך','סיבה','הערה']]});
-  if(!have.includes(T_P))hd.push({range:q(T_P)+'!A1:C1',values:[['שם עמדה','משמרות','תפקידים']]});
+  if(!have.includes(T_P))hd.push({range:q(T_P)+'!A1:D1',values:[['שם עמדה','משמרות','תפקידים','משקל']]});
   if(!have.includes(T_R))hd.push({range:q(T_R)+'!A1:F1',values:[['תאריך','עמדה','משמרת','מקום','תפקיד','חייל']]});
   if(!have.includes(T_G))hd.push({range:q(T_G)+'!A1:G1',values:[['זמן','משתמש','סוג','פריט','שדה','ערך ישן','ערך חדש']]});
   await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:hd})});
   TABOK=true}
 async function pull(){
   await ensureTabs();
-  const rs=[q(T_S)+'!A2:N500',q(T_C)+'!A2:B500',q(T_M)+'!A2:D5000',q(T_L)+'!A2:E2000',q(T_G)+'!A2:G6000',q(T_P)+'!A2:C200',q(T_R)+'!A2:F8000'].map(r=>'ranges='+enc(r)).join('&');
+  const rs=[q(T_S)+'!A2:N500',q(T_C)+'!A2:B500',q(T_M)+'!A2:D5000',q(T_L)+'!A2:E2000',q(T_G)+'!A2:G6000',q(T_P)+'!A2:D200',q(T_R)+'!A2:F8000'].map(r=>'ranges='+enc(r)).join('&');
   const j=await api('/values:batchGet?valueRenderOption=FORMATTED_VALUE&'+rs);
   const [s,c,m,l,lg,pp,rr]=j.valueRanges.map(v=>v.values||[]);
   const idBy=(arr)=>{const o={};arr.forEach(x=>{if(x.row)o[x.row]=x.id});return o};
@@ -201,7 +201,7 @@ async function pull(){
   c.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim())return;N.contents.push({id:ic[row]||'c'+row,row,t:cell(r,0).trim(),created:cell(r,1)})});
   m.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim()||!cell(r,1).trim())return;const d=cell(r,2).trim();N.marks.push({id:im[row]||'m'+row,row,c:cell(r,0).trim(),s:cell(r,1).trim(),done:d!==''&&!/^(לא|0|false)$/i.test(d),note:cell(r,3)})});
   l.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim()||!normD(cell(r,1)))return;N.leaves.push({id:il[row]||'l'+row,row,s:cell(r,0).trim(),from:normD(cell(r,1)),to:normD(cell(r,2))||normD(cell(r,1)),reason:cell(r,3),note:cell(r,4)})});
-  pp.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim())return;N.posts.push({id:ip[row]||'p'+row,row,name:cell(r,0).trim(),shifts:cell(r,1),roles:cell(r,2)})});
+  pp.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim())return;N.posts.push({id:ip[row]||'p'+row,row,name:cell(r,0).trim(),shifts:cell(r,1),roles:cell(r,2),wt:cell(r,3)})});
   rr.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim()||!cell(r,5).trim())return;N.rost.push({id:ir[row]||'r'+row,row,d:normD(cell(r,0)),p:cell(r,1),sh:cell(r,2),i:+cell(r,3),role:cell(r,4),s:cell(r,5).trim()})});
   lg.slice(-400).forEach(r=>{if(!cell(r,0))return;N.log.push({t:cell(r,0),u:cell(r,1),k:cell(r,2),i:cell(r,3),f:cell(r,4),o:cell(r,5),n:cell(r,6)})});
   if(DIRTY.size)return; // edits arrived during the read: keep local, next sync merges
@@ -417,10 +417,11 @@ const gShifts=p=>String(p.shifts||'').split(/[;\n]+/).map(x=>x.trim()).filter(x=
 const gRoles=p=>String(p.roles||'').split(/[,\n]+/).map(x=>x.trim()).filter(Boolean);
 function gParse(sh){const m=/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/.exec(sh);if(!m)return null;const a=+m[1]*60+ +m[2];let b=+m[3]*60+ +m[4];if(b<=a)b+=1440;return{a,b}}
 function gAbs(date,sh){const t=gParse(sh);if(!t)return null;const base=new Date(date+'T00:00:00').getTime();return{s:base+t.a*60000,e:base+t.b*60000}}
-function gW(iv){let n=0,tot=0;for(let t=iv.s;t<iv.e;t+=900000){tot++;const h=new Date(t).getHours();if(h<6)n++}const hrs=(iv.e-iv.s)/3600000;const nf=tot?n/tot:0;return{hrs,w:hrs*(1+(GSET.nw-1)*nf),nights:nf>=0.5?1:0}}
+const gPW=n=>{const p=gPosts().find(x=>x.name===n);const v=p?parseFloat(p.wt):NaN;return isNaN(v)||v<0?1:v};
+function gW(iv,f){f=f===undefined?1:f;let n=0,tot=0;for(let t=iv.s;t<iv.e;t+=900000){tot++;const h=new Date(t).getHours();if(h<6)n++}const hrs=(iv.e-iv.s)/3600000;const nf=tot?n/tot:0;return{hrs,w:hrs*(1+(GSET.nw-1)*nf)*f,nights:nf>=0.5?1:0}}
 function gRows(){return live(M.rost||[]).filter(x=>x.s&&+x.i>=0)}
 function gStats(skipDay){const st={};S().forEach(s=>st[s.n]={hrs:0,w:0,nights:0,iv:[]});
-  gRows().forEach(x=>{const iv=gAbs(x.d,x.sh);if(!iv)return;const o=st[x.s]||(st[x.s]={hrs:0,w:0,nights:0,iv:[]});const k=gW(iv);o.hrs+=k.hrs;o.w+=k.w;o.nights+=k.nights;o.iv.push(iv)});return st}
+  gRows().forEach(x=>{const iv=gAbs(x.d,x.sh);if(!iv)return;const o=st[x.s]||(st[x.s]={hrs:0,w:0,nights:0,iv:[]});const k=gW(iv,gPW(x.p));o.hrs+=k.hrs;o.w+=k.w;o.nights+=k.nights;o.iv.push(iv)});return st}
 function gTags(s){return pkParse(s.pakal)}
 function gElig(s,role){const t=gTags(s);if(t.includes('רק ש"ג'))return false;const cmd=t.includes('מפקד');if(role==='מפקד')return cmd;if(role==='נהג')return t.includes('נהג');return !t.includes('רק נהג')&&!cmd}
 function gAway(s,iv){const d1=isoD(new Date(iv.s)),d2=isoD(new Date(iv.e-1));return M.leaves.some(l=>!l.del&&l.s===s.n&&l.from<=d2&&(l.to||l.from)>=d1)}
@@ -438,7 +439,7 @@ function gSuggest(){const d=UI.gd;const slots=gSlots(d).filter(x=>!(gRow(d,x.p.n
       let c=o.w+Math.max(0,GSET.tr-g)*2+Math.random()*0.01;if(sl.role==='נהג'&&gTags(s).includes('מפקד'))c+=1000;
       if(c<bc){bc=c;best=s}});
     if(!best){miss++;return}
-    gSet(d,sl.p,sl.sh,sl.i,sl.role,best.n);const o=st[best.n],k=gW(sl.iv);o.w+=k.w;o.hrs+=k.hrs;o.iv.push(sl.iv)});
+    gSet(d,sl.p,sl.sh,sl.i,sl.role,best.n);const o=st[best.n],k=gW(sl.iv,gPW(sl.p.name));o.w+=k.w;o.hrs+=k.hrs;o.iv.push(sl.iv)});
   render();toast(miss?('נשארו '+miss+' משבצות ללא מועמד מתאים'):'השיבוץ הוצע')}
 function gText(){const d=UI.gd,dd=d.split('-');const L=['*שמירות '+dd[2]+'/'+dd[1]+'*'];
   gPosts().forEach(p=>{L.push('','*'+p.name+'*');if(gExt(d,p)){L.push('מחלקה 3');return}
@@ -459,7 +460,7 @@ function vGuard(){const d=UI.gd,st=gStats();
     return h}
   if(UI.gv==='p'){
     h+=gPosts().map(p=>`<div class="card"><b>${esc(p.name)}</b><div class="muted">${esc(gShifts(p).join(' | ')||'אין משמרות')}</div><div class="muted">תפקידים: ${esc(gRoles(p).join(', ')||'-')}</div><button class="btn sec w" data-g="pedit" data-id="${p.id}">עריכה</button><button class="btn red w" data-g="pdel" data-id="${p.id}">מחק עמדה</button></div>`).join('');
-    const L=UI.ld||{};h+=`<div class="card"><b>${UI.pe?'עריכת עמדה':'עמדה חדשה'}</b><label>שם</label><input data-ld="pn" value="${esc(L.pn||'')}"><label>משמרות (שעות, מופרדות ב-; למשל 06:00-10:00;10:00-14:00)</label><textarea data-ld="ps">${esc(L.ps||'')}</textarea><label>תפקידים בכל משמרת (מפקד, נהג, לוחם, לוחם)</label><input data-ld="pr" value="${esc(L.pr||'')}"><button class="btn w" data-g="psave">שמור עמדה</button>${UI.pe?'<button class="btn sec w" data-g="pcancel">בטל עריכה</button>':''}</div>`;
+    const L=UI.ld||{};h+=`<div class="card"><b>${UI.pe?'עריכת עמדה':'עמדה חדשה'}</b><label>שם</label><input data-ld="pn" value="${esc(L.pn||'')}"><label>משמרות (שעות, מופרדות ב-; למשל 06:00-10:00;10:00-14:00)</label><textarea data-ld="ps">${esc(L.ps||'')}</textarea><label>תפקידים בכל משמרת (מפקד, נהג, לוחם, לוחם)</label><input data-ld="pr" value="${esc(L.pr||'')}"><label>משקל לשעה (1 = רגיל, 0.3 = קל, למשל כוננות/כרמל)</label><input type="number" step="0.1" min="0" data-ld="pw" value="${esc(L.pw===undefined?'':L.pw)}" placeholder="1"><button class="btn w" data-g="psave">שמור עמדה</button>${UI.pe?'<button class="btn sec w" data-g="pcancel">בטל עריכה</button>':''}</div>`;
     return h}
   const ps=gPosts();
   if(!ps.length)return h+'<div class="card muted">אין עמדות. הוסיפו עמדה בלשונית "עמדות".</div>';
@@ -478,15 +479,15 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(g==='sug'){gSuggest();return}
   if(g==='cpy'){copy(gText());return}
   if(g==='clr'){if(confirm('לנקות את כל השיבוץ של היום?')){gPosts().forEach(p=>{gShifts(p).forEach(sh=>gRoles(p).forEach((r,i)=>gSet(UI.gd,p,sh,i,r,'')))});render()}return}
-  if(g==='pedit'){const p=gPosts().find(x=>x.id===b.dataset.id);if(p){UI.pe=p.id;UI.ld=Object.assign(UI.ld||{},{pn:p.name,ps:p.shifts,pr:p.roles});render()}return}
-  if(g==='pcancel'){UI.pe=null;UI.ld=Object.assign(UI.ld||{},{pn:'',ps:'',pr:''});render();return}
+  if(g==='pedit'){const p=gPosts().find(x=>x.id===b.dataset.id);if(p){UI.pe=p.id;UI.ld=Object.assign(UI.ld||{},{pn:p.name,ps:p.shifts,pr:p.roles,pw:p.wt===undefined?'':p.wt});render()}return}
+  if(g==='pcancel'){UI.pe=null;UI.ld=Object.assign(UI.ld||{},{pn:'',ps:'',pr:'',pw:''});render();return}
   if(g==='pdel'){const p=gPosts().find(x=>x.id===b.dataset.id);if(p&&confirm('למחוק את העמדה "'+p.name+'"?')){p.del=true;logc('עמדה',p.name,'נמחקה','','');dirty('P:'+p.id);render()}return}
   if(g==='psave'){const L=UI.ld||{},nm=(L.pn||'').trim();if(!nm){toast('חסר שם');return}
     if(gPosts().some(x=>x.name===nm&&x.id!==UI.pe)){toast('שם כבר קיים');return}
     const sh=(L.ps||'').trim(),rl=(L.pr||'').trim();
-    if(UI.pe){const p=gPosts().find(x=>x.id===UI.pe);if(p){if(p.name!==nm){M.rost.forEach(x=>{if(!x.del&&x.p===p.name){x.p=nm;DIRTY.add('R:'+x.id)}})}p.name=nm;p.shifts=sh;p.roles=rl;logc('עמדה',nm,'עודכנה','','');dirty('P:'+p.id)}}
-    else{const p={id:uid(),row:null,name:nm,shifts:sh,roles:rl};M.posts.push(p);logc('עמדה',nm,'נוספה','','');dirty('P:'+p.id)}
-    UI.pe=null;UI.ld=Object.assign(UI.ld||{},{pn:'',ps:'',pr:''});toast('נשמר');render();return}
+    if(UI.pe){const p=gPosts().find(x=>x.id===UI.pe);if(p){if(p.name!==nm){M.rost.forEach(x=>{if(!x.del&&x.p===p.name){x.p=nm;DIRTY.add('R:'+x.id)}})}p.name=nm;p.shifts=sh;p.roles=rl;p.wt=(L.pw===''||L.pw===undefined)?'':L.pw;logc('עמדה',nm,'עודכנה','','');dirty('P:'+p.id)}}
+    else{const p={id:uid(),row:null,name:nm,shifts:sh,roles:rl,wt:(L.pw===''||L.pw===undefined)?'':L.pw};M.posts.push(p);logc('עמדה',nm,'נוספה','','');dirty('P:'+p.id)}
+    UI.pe=null;UI.ld=Object.assign(UI.ld||{},{pn:'',ps:'',pr:'',pw:''});toast('נשמר');render();return}
   return}
   const v=e.target.closest&&e.target.closest('[data-gv]');if(v){UI.gv=v.dataset.gv;render()}});
 document.addEventListener('change',e=>{const t=e.target,ds=t.dataset;if(!ds)return;
