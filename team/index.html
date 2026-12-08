@@ -53,13 +53,13 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 </style>
 </head>
 <body>
-<header><h1 id="ttl">מעקב חיילים</h1><span id="dot" title="סנכרון"></span><button id="rf" aria-label="רענון">⟳</button></header>
+<header><h1 id="ttl">מעקב חיילים</h1><span id="dot" title="סנכרון"></span><small id="ls" style="font-size:11px;opacity:.7;margin:0 4px"></small><button id="rf" aria-label="רענון">⟳</button></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
 (function(){
 'use strict';
-const BUILD='team-2026-12-07.13';
+const BUILD='team-2026-12-08.1';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SCOPE='https://www.googleapis.com/auth/spreadsheets openid email profile';
@@ -167,6 +167,7 @@ const q=n=>"'"+n+"'";
 let flushT=null,syncing=false,again=false;
 function status(s){const d=$('#dot');d.className=s}
 function scheduleFlush(){clearTimeout(flushT);flushT=setTimeout(()=>sync(),900)}
+const colL=i=>String.fromCharCode(65+i);
 function rowVals(kind,x){
   if(kind==='S')return[x.n,x.pakal,x.weapon,x.pid,x.equip,x.notes,x.att?'נוכח':'',x.sight||'',x.by||'',x.at||'',x.an||'',x.trij||'',x.aq||'',x.sm||''];
   if(kind==='P')return[x.name,x.shifts||'',x.roles||'',(x.wt===undefined||x.wt===null)?'':x.wt,(x.nt===undefined||x.nt===null)?'':x.nt];
@@ -190,7 +191,10 @@ async function flush(){
   for(const k of keys){const{kind,arr,x}=find(k);if(!x){DIRTY.delete(k);continue}
     const empty=(kind==='M'&&!x.done&&!x.note)||(kind==='R'&&!x.s);
     if(x.del||empty){if(x.row)clr.push(q(TAB[kind])+'!A'+x.row+':'+LASTCOL[kind]+x.row);continue}
-    if(x.row)upd.push({range:q(TAB[kind])+'!A'+x.row+':'+LASTCOL[kind]+x.row,values:[rowVals(kind,x)]});
+    if(x.row){const nv=rowVals(kind,x).map(v=>String(v==null?'':v));
+      if(x._b&&x._b.length===nv.length){nv.forEach((v,ci)=>{if(v!==x._b[ci])upd.push({range:q(TAB[kind])+'!'+colL(ci)+x.row,values:[[v]]})})}
+      else upd.push({range:q(TAB[kind])+'!A'+x.row+':'+LASTCOL[kind]+x.row,values:[nv]});
+      x._b=nv}
     else apps.push({k,kind,x});
   }
   if(upd.length)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data:upd})});
@@ -230,6 +234,7 @@ async function pull(){
   pp.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim())return;N.posts.push({id:ip[row]||'p'+row,row,name:cell(r,0).trim(),shifts:cell(r,1),roles:cell(r,2),wt:cell(r,3),nt:cell(r,4)})});
   rr.forEach((r,i)=>{const row=i+2;if(!cell(r,0).trim()||!cell(r,5).trim())return;N.rost.push({id:ir[row]||'r'+row,row,d:normD(cell(r,0)),p:cell(r,1),sh:cell(r,2),i:+cell(r,3),role:cell(r,4),s:cell(r,5).trim()})});
   lg.slice(-400).forEach(r=>{if(!cell(r,0))return;N.log.push({t:cell(r,0),u:cell(r,1),k:cell(r,2),i:cell(r,3),f:cell(r,4),o:cell(r,5),n:cell(r,6)})});
+  [['S',N.soldiers],['C',N.contents],['M',N.marks],['L',N.leaves],['P',N.posts],['R',N.rost]].forEach(([k,a])=>a.forEach(x=>{x._b=rowVals(k,x).map(v=>String(v==null?'':v))}));
   if(DIRTY.size)return; // edits arrived during the read: keep local, next sync merges
   M=N;LAST=Date.now();save();
 }
@@ -240,7 +245,7 @@ async function sync(){
   syncing=true;status('busy');
   try{await ensureTabs();await flush();await pull();LASTERR='';status('ok')}
   catch(e){status('off');LASTERR=e.message==='noauth'?'':e.message;if(e.message!=='noauth')toast('שגיאת סנכרון: '+e.message.slice(0,60))}
-  syncing=false;render();
+  syncing=false;try{$('#ls').textContent=LAST?new Date(LAST).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):'';$('#dot').title='סנכרון אחרון: '+(LAST?new Date(LAST).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'-')}catch(e){}render();
   if(again){again=false;scheduleFlush()}
 }
 
@@ -623,7 +628,8 @@ document.addEventListener('pointerdown',()=>{
   signIn('').then(()=>sync()).catch(()=>{});
 },{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hasTok())sync()});
-setInterval(()=>{if(!document.hidden&&hasTok())sync()},60000);
+setInterval(()=>{if(!document.hidden&&hasTok())sync()},30000);
+window.addEventListener('focus',()=>{if(hasTok())sync()});window.addEventListener('online',()=>{if(hasTok())sync()});
 
 /* ---------- boot ---------- */
 if(DEMO&&!M.soldiers.length){
