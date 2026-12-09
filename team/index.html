@@ -59,7 +59,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='team-2026-12-08.3';
+const BUILD='team-2026-12-09.1';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SCOPE='https://www.googleapis.com/auth/spreadsheets openid email profile';
@@ -88,7 +88,8 @@ const SA=()=>S();
 const S=()=>live(M.soldiers),C=()=>live(M.contents);
 const PK=['קלע','מטול','חובש','נהג','מפקד','רחפן'];
 const pkParse=v=>String(v||'').split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
-const pkSplit=s=>{const a=pkParse(s.pakal);return{on:PK.filter(p=>a.includes(p)),other:a.filter(x=>!PK.includes(x))}};
+const isGT=x=>x==='רק נהג'||x==='רק ש"ג'||x.indexOf('לא:')===0;
+const pkSplit=s=>{const a=pkParse(s.pakal);return{on:PK.filter(p=>a.includes(p)),other:a.filter(x=>!PK.includes(x)&&!isGT(x)),gt:a.filter(isGT)}};
 function pkSave(s,on,other){s.pakal=PK.filter(p=>on.includes(p)).concat(other).join(', ');dirty('S:'+s.id)}
 function mark(c,s){return M.marks.find(m=>!m.del&&m.c===c&&m.s===s)}
 function dirty(k){DIRTY.add(k);save();scheduleFlush()}
@@ -408,6 +409,7 @@ function vSoldier(){
   }else{
     h+=`<div class="card"><label style="margin-top:0">שם</label><input data-fld="n" value="${esc(D.n)}">
   <label>פק"ל</label>${(()=>{const k=pkSplit(D);return PK.map(p=>`<label class="xl"><input type="checkbox" data-pk="${p}" ${k.on.includes(p)?'checked':''}> ${p}</label>`).join('')+`<label>אחר (טקסט חופשי)</label><input data-pko value="${esc(k.other.join(', '))}">`})()}
+  ${(()=>{const g=pkSplit(D).gt,ps=gPosts();return `<label>שיבוץ שמירות (מה החייל יכול)</label><label class="xl"><input type="checkbox" data-gt="רק נהג" ${g.includes("רק נהג")?"checked":""}> רק נהג</label><label class="xl"><input type="checkbox" data-gt="רק ש&quot;ג" ${g.includes("רק ש\"ג")?"checked":""}> רק ש"ג</label>`+ps.map(p=>`<label class="xl"><input type="checkbox" data-gt="לא:${esc(p.name)}" data-gn="1" ${g.includes("לא:"+p.name)?"":"checked"}> יכול: ${esc(p.name)}</label>`).join("")})()}
   <label>נשק (מספר)</label><input data-fld="weapon" value="${esc(D.weapon)}">
   ${(()=>{const k=pkSplit(D).on.includes('קלע');return (!k||D.sight?`<label>כוונת (מספר)</label><input data-fld="sight" value="${esc(D.sight)}">`:'')+(!k||D.sm?`<label>דגם כוונת</label><input data-fld="sm" value="${esc(D.sm)}">`:'')+(k||D.trij||D.aq?`<label>כוונת טריג'יקון (מספר)</label><input data-fld="trij" value="${esc(D.trij)}"><label>כוונת אקילה (מספר)</label><input data-fld="aq" value="${esc(D.aq)}">`:'')})()}
   <label>מספר אישי</label><input data-fld="pid" value="${esc(D.pid)}" inputmode="numeric"></div>
@@ -452,10 +454,10 @@ const gPW=n=>{const p=gPosts().find(x=>x.name===n);const v=p?parseFloat(p.wt):Na
 const gPN=n=>{const p=gPosts().find(x=>x.name===n);const v=p?parseFloat(p.nt):NaN;return isNaN(v)||v<1?GSET.nw:v};
 function gW(iv,f,nw){f=f===undefined?1:f;nw=nw===undefined?GSET.nw:nw;let n=0,tot=0;for(let t=iv.s;t<iv.e;t+=900000){tot++;const h=new Date(t).getHours();if(h<6)n++}const hrs=(iv.e-iv.s)/3600000;const nf=tot?n/tot:0;return{hrs,w:hrs*(1+(nw-1)*nf)*f,nights:nf>=0.5?1:0}}
 function gRows(){return live(M.rost||[]).filter(x=>x.s&&+x.i>=0)}
-function gStats(skipDay){const st={};S().forEach(s=>st[s.n]={hrs:0,w:0,nights:0,iv:[]});
-  gRows().forEach(x=>{const iv=gAbs(x.d,x.sh);if(!iv)return;const o=st[x.s]||(st[x.s]={hrs:0,w:0,nights:0,iv:[]});const k=gW(iv,gPW(x.p),gPN(x.p));o.hrs+=k.hrs;o.w+=k.w;o.nights+=k.nights;o.iv.push(iv)});return st}
+function gStats(skipDay){const st={};S().forEach(s=>st[s.n]={hrs:0,w:0,nights:0,iv:[],it:[]});
+  gRows().forEach(x=>{const iv=gAbs(x.d,x.sh);if(!iv)return;const o=st[x.s]||(st[x.s]={hrs:0,w:0,nights:0,iv:[],it:[]});const k=gW(iv,gPW(x.p),gPN(x.p));o.hrs+=k.hrs;o.w+=k.w;o.nights+=k.nights;o.iv.push(iv);o.it.push({iv,p:x.p})});return st}
 function gTags(s){return pkParse(s.pakal)}
-function gElig(s,role){const t=gTags(s);if(t.includes('רק ש"ג'))return false;const cmd=t.includes('מפקד');if(role==='מפקד')return cmd;if(role==='נהג')return t.includes('נהג');return !t.includes('רק נהג')&&!cmd}
+function gElig(s,role,post){const t=gTags(s);if(t.includes('רק ש"ג'))return false;if(post&&t.includes('לא:'+post))return false;const cmd=t.includes('מפקד');if(role==='מפקד')return cmd;if(role==='נהג')return t.includes('נהג')||t.includes('רק נהג');return !t.includes('רק נהג')&&!cmd}
 function gAway(s,iv){const d1=isoD(new Date(iv.s)),d2=isoD(new Date(iv.e-1));return M.leaves.some(l=>!l.del&&l.s===s.n&&l.from<=d2&&(l.to||l.from)>=d1)}
 function gGap(ivs,iv){let g=Infinity;for(const o of ivs){if(o.s<iv.e&&iv.s<o.e)return -1;const d=o.e<=iv.s?iv.s-o.e:o.s-iv.e;if(d<g)g=d}return g===Infinity?Infinity:g/3600000}
 const gRow=(d,p,sh,i)=>(M.rost||[]).find(x=>!x.del&&x.d===d&&x.p===p&&x.sh===sh&&+x.i===i);
@@ -467,17 +469,18 @@ function gSuggest(){const d=UI.gd;const slots=gSlots(d).filter(x=>!(gRow(d,x.p.n
   const pr=r=>r==='מפקד'?0:r==='נהג'?1:2;slots.sort((a,b)=>pr(a.role)-pr(b.role)||a.iv.s-b.iv.s);
   const st=gStats();let miss=0;
   slots.forEach(sl=>{let best=null,bc=1e12;
-    S().forEach(s=>{if(!gElig(s,sl.role)||gAway(s,sl.iv))return;const o=st[s.n];const g=gGap(o.iv,sl.iv);if(g<0)return;if(g<GSET.mr)return;
-      let c=o.w+Math.max(0,GSET.tr-g)*2+Math.random()*0.01;if(sl.role==='נהג'&&gTags(s).includes('מפקד'))c+=1000;
+    S().forEach(s=>{if(!gElig(s,sl.role,sl.p.name)||gAway(s,sl.iv))return;const o=st[s.n];const g=gGap(o.iv,sl.iv);if(g<0)return;if(g<GSET.mr)return;
+      const DAY=864e5,same=(o.it||[]).filter(z=>z.p===sl.p.name&&z.iv.e<=sl.iv.s&&sl.iv.s-z.iv.e<=7*DAY).length,rec=(o.it||[]).filter(z=>z.iv.e<=sl.iv.s&&sl.iv.s-z.iv.e<=3*DAY).length;
+      let c=o.w+Math.max(0,GSET.tr-g)*2+same*2+rec+Math.random()*0.01;if(sl.role==='נהג'&&gTags(s).includes('מפקד'))c+=1000;
       if(c<bc){bc=c;best=s}});
     if(!best){miss++;return}
-    gSet(d,sl.p,sl.sh,sl.i,sl.role,best.n);const o=st[best.n],k=gW(sl.iv,gPW(sl.p.name),gPN(sl.p.name));o.w+=k.w;o.hrs+=k.hrs;o.iv.push(sl.iv)});
+    gSet(d,sl.p,sl.sh,sl.i,sl.role,best.n);const o=st[best.n],k=gW(sl.iv,gPW(sl.p.name),gPN(sl.p.name));o.w+=k.w;o.hrs+=k.hrs;o.iv.push(sl.iv);(o.it=o.it||[]).push({iv:sl.iv,p:sl.p.name})});
   render();toast(miss?('נשארו '+miss+' משבצות ללא מועמד מתאים'):'השיבוץ הוצע')}
 function gText(){const d=UI.gd,dd=d.split('-');const L=['*שמירות '+dd[2]+'/'+dd[1]+'*'];
   gPosts().forEach(p=>{L.push('','*'+p.name+'*');if(gExt(d,p)){L.push('מחלקה 3');return}
     gShifts(p).forEach(sh=>{const parts=gRoles(p).map((role,i)=>{const x=gRow(d,p.name,sh,i);return(role==='לוחם'||role==='שומר'?'':role+': ')+((x&&x.s)||'___')});L.push(sh+' - '+parts.join(', '))})});
   return L.join('\n')}
-function gOpts(slot,cur,st){const el=S().filter(s=>gElig(s,slot.role)&&!gTags(s).includes('רק ש"ג')),eid=new Set(el.map(s=>s.n));
+function gOpts(slot,cur,st){const el=S().filter(s=>gElig(s,slot.role,slot.post)&&!gTags(s).includes('רק ש"ג')),eid=new Set(el.map(s=>s.n));
   const o=n=>`<option value="${esc(n)}" ${n===cur?'selected':''}>${esc(n)}${st[n]?' ('+st[n].w.toFixed(0)+')':''}</option>`;
   const a=el.slice().sort((x,y)=>st[x.n].w-st[y.n].w).map(s=>o(s.n)).join(''),b=S().filter(s=>!eid.has(s.n)).map(s=>o(s.n)).join('');
   let extra='';if(cur&&!S().some(s=>s.n===cur))extra=`<option value="${esc(cur)}" selected>${esc(cur)}</option>`;
@@ -502,8 +505,8 @@ function vGuard(){const d=UI.gd,st=gStats();
     else{const shs=gShifts(p),rl=gRoles(p);if(!shs.length||!rl.length)h+='<div class="muted">הגדירו משמרות ותפקידים בלשונית עמדות</div>';
       shs.forEach(sh=>{h+=`<div class="muted" style="margin:10px 0 2px">${esc(sh)}</div>`;rl.forEach((role,i)=>{const x=gRow(d,p.name,sh,i),cur=x?x.s:'';let warn='';
         if(cur){const iv=gAbs(d,sh),s=S().find(z=>z.n===cur);const others=(st[cur]?st[cur].iv:[]).filter(o=>!(o.s===iv.s&&o.e===iv.e));
-          if(s&&gAway(s,iv))warn='בחופש/יציאה';else if(s&&!gElig(s,role))warn='לא מתאים לתפקיד';else if(others.some(o=>o.s<iv.e&&iv.s<o.e))warn='חופף לשמירה אחרת'}
-        h+=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span style="width:56px;color:var(--mu);font-size:14px">${esc(role)}</span><select data-gsl="${p.id}|${esc(sh)}|${i}">${gOpts({role},cur,st)}</select></div>${warn?`<div style="color:var(--no);font-size:13px;margin:-2px 0 6px">⚠ ${warn}</div>`:''}`})})}
+          if(s&&gAway(s,iv))warn='בחופש/יציאה';else if(s&&!gElig(s,role,p.name))warn='לא מתאים לתפקיד';else if(others.some(o=>o.s<iv.e&&iv.s<o.e))warn='חופף לשמירה אחרת'}
+        h+=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span style="width:56px;color:var(--mu);font-size:14px">${esc(role)}</span><select data-gsl="${p.id}|${esc(sh)}|${i}">${gOpts({role,post:p.name},cur,st)}</select></div>${warn?`<div style="color:var(--no);font-size:13px;margin:-2px 0 6px">⚠ ${warn}</div>`:''}`})})}
     h+='</div>'});
   return h}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-g]');if(b){const g=b.dataset.g;
@@ -617,7 +620,8 @@ document.addEventListener('change',e=>{
   const el=e.target;
   if(el.dataset&&(el.dataset.pk||el.dataset.pko!==undefined)){const d=UI.draft;if(!d||UI.edit!==UI.soldier)return;const k=pkSplit(d);let on=k.on,oth=k.other;
     if(el.dataset.pk){on=on.filter(p=>p!==el.dataset.pk);if(el.checked)on.push(el.dataset.pk)}else oth=pkParse(el.value);
-    d.pakal=PK.filter(p=>on.includes(p)).concat(oth).join(', ');render();return}
+    d.pakal=PK.filter(p=>on.includes(p)).concat(oth).concat(k.gt).join(', ');render();return}
+  if(el.dataset&&el.dataset.gt!==undefined){const d=UI.draft;if(!d||UI.edit!==UI.soldier)return;const k=pkSplit(d);let g=k.gt.slice();const t=el.dataset.gt,neg=el.dataset.gn==='1';const on=neg?!el.checked:el.checked;g=g.filter(x=>x!==t);if(on)g.push(t);d.pakal=PK.filter(p=>k.on.includes(p)).concat(k.other).concat(g).join(', ');render();return}
   if(el.dataset&&el.dataset.fld){const d=UI.draft;if(!d||UI.edit!==UI.soldier)return;d[el.dataset.fld]=el.value}
 });
 ['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const k=e.target.dataset&&e.target.dataset.ld;if(k)UI.ld[k]=e.target.value}));
