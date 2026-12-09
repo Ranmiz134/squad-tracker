@@ -59,7 +59,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='2026-12-09.5';
+const BUILD='2026-12-09.6';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SHEET_ID='1pYnkQebL0CBtzvynBixIbYhWDD8Mz53QEIfxSx9jzpE';
@@ -417,7 +417,7 @@ function banner(){
   return`<div class="banner">אין חיבור לגיליון. הנתונים המקומיים מוצגים${DIRTY.size?` (${DIRTY.size} שינויים ממתינים)`:''}.<button class="btn" id="bn">התחבר</button></div>`;
 }
 /* ---------- שמירות ---------- */
-let GSET={nw:1.5,mr:8,tr:16,pf:0.33};try{Object.assign(GSET,JSON.parse(localStorage.getItem('squad.gset')||'{}'))}catch(e){}
+let GSET={nw:1.5,mr:8,tr:16,pf:0.33,cn:2,dh:16};try{Object.assign(GSET,JSON.parse(localStorage.getItem('squad.gset')||'{}'))}catch(e){}
 UI.gd=isoD(new Date());UI.gv='d';UI.pe=null;
 const gPosts=()=>live(M.posts||[]);
 const gShifts=p=>String(p.shifts||'').split(/[;\n]+/).map(x=>x.trim()).filter(x=>/\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}/.test(x));
@@ -441,6 +441,11 @@ function gRows(){return live(M.rost||[]).filter(x=>x.s&&+x.i>=0)}
 function gStats(skipDay){const st={};S().forEach(s=>st[s.n]={hrs:0,w:0,nights:0,iv:[],it:[]});
   gRows().forEach(x=>{if(!st[x.s])return;const iv=gIv(x.d,x.sh,x.p);if(!iv)return;const bp=gPostBy(x.p),bk=gIsBlk(bp,x.sh);const o=st[x.s]||(st[x.s]={hrs:0,w:0,nights:0,iv:[],it:[]});const k=bk?gBW(bp,x.role):gW(iv,gPW(x.p),gPN(x.p));o.hrs+=k.hrs;o.w+=k.w;o.nights+=k.nights;o.iv.push(iv);o.it.push({iv,p:x.p,ty:bk?null:gTy(iv)})});return st}
 function gRestLow(n,iv,st){const o=st[n];if(!o)return null;const others=o.iv.filter(x=>!(x.s===iv.s&&x.e===iv.e));const g=gGap(others,iv);return g>=0&&g<GSET.mr?g:null}
+function gDense(n,iv,st){const o=st[n];if(!o||!o.iv.length)return null;const a=o.iv.slice().sort((x,y)=>x.s-y.s),i=a.findIndex(x=>x.s===iv.s&&x.e===iv.e);if(i<0)return null;const H=36e5,gp=k=>(a[k+1].s-a[k].e)/H;
+  let L=0,R=0;for(let k=i-1;k>=0&&gp(k)<GSET.tr;k--)L++;for(let k=i;k<a.length-1&&gp(k)<GSET.tr;k++)R++;
+  if(L+R>=GSET.cn&&(L+R)>0&&(L>0||R>0))return 'מנוחה מתחת ל-'+GSET.tr+' ש׳ ברצף ('+(L+R)+' מרווחים)';
+  for(const w of a){let sum=0;const ws=w.s,we=w.s+864e5;if(!(iv.s<we&&iv.e>ws))continue;a.forEach(x=>{if((x.e-x.s)/H>=12)return;const ov=Math.min(x.e,we)-Math.max(x.s,ws);if(ov>0)sum+=ov/H});if(sum>GSET.dh)return Math.round(sum)+' ש׳ שמירה בטווח 24 ש׳'}
+  return null}
 function gTags(s){return pkParse(s.pakal)}
 function gElig(s,role,post){const t=gTags(s);if(t.includes('רק ש"ג'))return false;if(post&&t.includes('לא:'+post))return false;const cmd=t.includes('מפקד');if(role==='מפקד')return cmd;if(role==='נהג')return t.includes('נהג')||t.includes('רק נהג');return !t.includes('רק נהג')&&!cmd}
 function gAway(s,iv){const d1=isoD(new Date(iv.s)),d2=isoD(new Date(iv.e-1));return M.leaves.some(l=>!l.del&&l.s===s.n&&l.from<=d2&&(l.to||l.from)>=d1)}
@@ -464,7 +469,7 @@ function gSuggest(){const d=UI.gd;const slots=gSlots(d).filter(x=>!(gRow(d,x.p.n
   render();toast((miss?('נשארו '+miss+' משבצות ללא מועמד מתאים. '):'השיבוץ הוצע. ')+(lowc?(lowc+' משבצות עם מנוחה מתחת ל-'+GSET.mr+' ש׳ (מסומנות ⚠)'):''))}
 function gText(){const d=UI.gd,dd=d.split('-'),st0=gStats();const L=['*שמירות '+dd[2]+'/'+dd[1]+'*'];
   gPosts().forEach(p=>{L.push('','*'+p.name+'*');if(gExt(d,p)){L.push('מחלקה 3');return}
-    gShifts(p).forEach(sh=>{if(gIsBlk(p,sh)){const ba=gBlkActive(d,p,sh);if(ba){L.push('בלוק פעיל, התחיל ב-'+ba.slice(8,10)+'/'+ba.slice(5,7));return}}const parts=gRoles(p).map((role,i)=>{const x=gRow(d,p.name,sh,i);let wn='';if(x&&x.s){const lg=gRestLow(x.s,gIv(d,sh,p.name),st0);if(lg!==null)wn=' ⚠'}return(role==='לוחם'||role==='שומר'?'':role+': ')+((x&&x.s)||'___')+wn});L.push((gIsBlk(p,sh)?'בלוק '+p.blk+' ש׳ מ-'+sh.split('-')[0]:sh)+' - '+parts.join(', '));if(gIsBlk(p,sh))gRot(d,p,sh).forEach(z=>L.push(z))})});
+    gShifts(p).forEach(sh=>{if(gIsBlk(p,sh)){const ba=gBlkActive(d,p,sh);if(ba){L.push('בלוק פעיל, התחיל ב-'+ba.slice(8,10)+'/'+ba.slice(5,7));return}}const parts=gRoles(p).map((role,i)=>{const x=gRow(d,p.name,sh,i);let wn='';if(x&&x.s){const lg=gRestLow(x.s,gIv(d,sh,p.name),st0);if(lg!==null||gDense(x.s,gIv(d,sh,p.name),st0))wn=' ⚠'}return(role==='לוחם'||role==='שומר'?'':role+': ')+((x&&x.s)||'___')+wn});L.push((gIsBlk(p,sh)?'בלוק '+p.blk+' ש׳ מ-'+sh.split('-')[0]:sh)+' - '+parts.join(', '));if(gIsBlk(p,sh))gRot(d,p,sh).forEach(z=>L.push(z))})});
   return L.join('\n')}
 function gOpts(slot,cur,st){const el=S().filter(s=>gElig(s,slot.role,slot.post)&&!gTags(s).includes('רק ש"ג')),eid=new Set(el.map(s=>s.n));
   const o=n=>`<option value="${esc(n)}" ${n===cur?'selected':''}>${esc(n)}${st[n]?' ('+st[n].w.toFixed(0)+')':''}</option>`;
@@ -477,7 +482,7 @@ function vGuard(){const d=UI.gd,st=gStats();
   if(UI.gv==='b'){
     const ss=S().filter(s=>!gTags(s).includes('רק ש"ג')).map(s=>[s,st[s.n]]).sort((a,b)=>b[1].w-a[1].w);
     h+=`<div class="card"><b>מאזן שעות משוקללות</b><div class="muted" style="margin:4px 0">שעות לילה (00:00-06:00) נספרות בכפל ${GSET.nw}. מי שבתחתית יקבל קודם.</div>`+(ss.map(([s,o])=>`<div class="kv"><span>${esc(s.n)}</span><b>${o.w.toFixed(1)} · ${o.hrs.toFixed(0)} ש' · ${o.nights} לילה</b></div>`).join('')||'אין חיילים')+`</div>
-    <div class="card"><label style="margin-top:0">משקל לילה (כפל)</label><input type="number" step="0.1" min="1" data-gset="nw" value="${GSET.nw}"><label>מנוחה מינימלית בין שמירות (שעות)</label><input type="number" step="1" min="0" data-gset="mr" value="${GSET.mr}"><label>מנוחה רצויה (שעות, מועדף בהצעה)</label><input type="number" step="1" min="0" data-gset="tr" value="${GSET.tr}"><label>משקל שהייה בבלוק (לשעה שלא בעמידה)</label><input type="number" step="0.05" min="0" data-gset="pf" value="${GSET.pf}"></div>`;
+    <div class="card"><label style="margin-top:0">משקל לילה (כפל)</label><input type="number" step="0.1" min="1" data-gset="nw" value="${GSET.nw}"><label>מנוחה מינימלית בין שמירות (שעות)</label><input type="number" step="1" min="0" data-gset="mr" value="${GSET.mr}"><label>מנוחה רצויה (שעות, מועדף בהצעה)</label><input type="number" step="1" min="0" data-gset="tr" value="${GSET.tr}"><label>משקל שהייה בבלוק (לשעה שלא בעמידה)</label><input type="number" step="0.05" min="0" data-gset="pf" value="${GSET.pf}"><label>אזהרת עומס: מספר מרווחי מנוחה קצרים ברצף (מתחת למנוחה הרצויה)</label><input type="number" step="1" min="1" data-gset="cn" value="${GSET.cn}"><label>אזהרת עומס: מקסימום שעות שמירה ב-24 שעות</label><input type="number" step="1" min="1" data-gset="dh" value="${GSET.dh}"></div>`;
     return h}
   if(UI.gv==='p'){
     h+=gPosts().map(p=>`<div class="card"><b>${esc(p.name)}</b><div class="muted">${esc(gShifts(p).join(' | ')||'אין משמרות')}</div><div class="muted">תפקידים: ${esc(gRoles(p).join(', ')||'-')}</div><button class="btn sec w" data-g="pedit" data-id="${p.id}">עריכה</button><button class="btn red w" data-g="pdel" data-id="${p.id}">מחק עמדה</button></div>`).join('');
@@ -491,7 +496,7 @@ function vGuard(){const d=UI.gd,st=gStats();
     else{const shs=gShifts(p),rl=gRoles(p);if(!shs.length||!rl.length)h+='<div class="muted">הגדירו משמרות ותפקידים בלשונית עמדות</div>';
       shs.forEach(sh=>{if(gIsBlk(p,sh)){const ba=gBlkActive(d,p,sh);if(ba){h+='<div class="muted" style="margin:10px 0">בלוק פעיל, התחיל ב-'+ba.slice(8,10)+'/'+ba.slice(5,7)+'</div>';return}}h+=`<div class="muted" style="margin:10px 0 2px">${gIsBlk(p,sh)?esc('בלוק '+p.blk+' ש׳ מ-'+sh.split('-')[0]):esc(sh)}</div>`;rl.forEach((role,i)=>{const x=gRow(d,p.name,sh,i),cur=x?x.s:'';let warn='';
         if(cur){const iv=gIv(d,sh,p.name),s=S().find(z=>z.n===cur);const others=(st[cur]?st[cur].iv:[]).filter(o=>!(o.s===iv.s&&o.e===iv.e));
-          if(s&&gAway(s,iv))warn='בחופש/יציאה';else if(s&&!gElig(s,role,p.name))warn='לא מתאים לתפקיד';else if(others.some(o=>o.s<iv.e&&iv.s<o.e))warn='חופף לשמירה אחרת';else{const lg=gRestLow(cur,iv,st);if(lg!==null)warn='מנוחה מתחת ל-'+GSET.mr+' שעות: '+(Math.round(lg*10)/10)+' ש׳'}}
+          if(s&&gAway(s,iv))warn='בחופש/יציאה';else if(s&&!gElig(s,role,p.name))warn='לא מתאים לתפקיד';else if(others.some(o=>o.s<iv.e&&iv.s<o.e))warn='חופף לשמירה אחרת';else{const lg=gRestLow(cur,iv,st);if(lg!==null)warn='מנוחה מתחת ל-'+GSET.mr+' שעות: '+(Math.round(lg*10)/10)+' ש׳'}const dz=gDense(cur,iv,st);if(dz)warn=(warn?warn+' · ':'')+dz}
         h+=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span style="width:56px;color:var(--mu);font-size:14px">${esc(role)}</span><select data-gsl="${p.id}|${esc(sh)}|${i}">${gOpts({role,post:p.name},cur,st)}</select></div>${warn?`<div style="color:var(--no);font-size:13px;margin:-2px 0 6px">⚠ ${warn}</div>`:''}`});if(gIsBlk(p,sh)){const rt=gRot(d,p,sh);if(rt.length)h+='<div class="muted" style="margin:6px 0">'+rt.map(esc).join('<br>')+'</div>'}})}
     h+='</div>'});
   return h}
