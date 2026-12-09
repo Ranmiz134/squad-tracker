@@ -59,7 +59,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='team-2026-12-09.7';
+const BUILD='team-2026-12-09.8';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SCOPE='https://www.googleapis.com/auth/spreadsheets openid email profile';
@@ -473,7 +473,7 @@ function gDense(n,iv,st){const o=st[n];if(!o||!o.iv.length)return null;const a=o
   for(const w of a){let sum=0;const ws=w.s,we=w.s+864e5;if(!(iv.s<we&&iv.e>ws))continue;a.forEach(x=>{if((x.e-x.s)/H>=12)return;const ov=Math.min(x.e,we)-Math.max(x.s,ws);if(ov>0)sum+=ov/H});if(sum>GSET.dh)return Math.round(sum)+' ש׳ שמירה בטווח 24 ש׳'}
   return null}
 function gTags(s){return pkParse(s.pakal)}
-function gElig(s,role,post){const t=gTags(s);if(t.includes('רק ש"ג'))return post==='ש"ג';if(post&&t.includes('לא:'+post))return false;const cmd=t.includes('מפקד');if(role==='מפקד')return cmd;if(role==='נהג')return t.includes('נהג')||t.includes('רק נהג');return !t.includes('רק נהג')&&!cmd}
+function gElig(s,role,post){const t=gTags(s);if(t.includes('רק ש"ג'))return post==='ש"ג';if(role==='נהג'&&t.includes('רק נהג'))return true;if(post&&t.includes('לא:'+post))return false;const cmd=t.includes('מפקד');if(role==='מפקד')return cmd;if(role==='נהג')return t.includes('נהג')||t.includes('רק נהג');return !t.includes('רק נהג')&&!cmd}
 function gAway(s,iv){const d1=isoD(new Date(iv.s)),d2=isoD(new Date(iv.e-1));return M.leaves.some(l=>!l.del&&l.s===s.n&&l.from<=d2&&(l.to||l.from)>=d1)}
 function gGap(ivs,iv){let g=Infinity;for(const o of ivs){if(o.s<iv.e&&iv.s<o.e)return -1;const d=o.e<=iv.s?iv.s-o.e:o.s-iv.e;if(d<g)g=d}return g===Infinity?Infinity:g/3600000}
 const gRow=(d,p,sh,i)=>(M.rost||[]).find(x=>!x.del&&x.d===d&&x.p===p&&x.sh===sh&&+x.i===i);
