@@ -59,7 +59,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
 <script>
 (function(){
 'use strict';
-const BUILD='2026-12-10.1';
+const BUILD='2026-12-10.2';
 const DEMO=/[?&]demo=1/.test(location.search);
 const CLIENT_ID='405985610411-h5gl3jrdf5lpr5uj2htaggudlnvjkm1g.apps.googleusercontent.com';
 const SHEET_ID='1pYnkQebL0CBtzvynBixIbYhWDD8Mz53QEIfxSx9jzpE';
@@ -213,12 +213,17 @@ async function pull(){
   if(DIRTY.size)return; // edits arrived during the read: keep local, next sync merges
   M=N;LAST=Date.now();save();
 }
+const ARM_ID='1EXdBI516K5okNV2Dqm8FT1nvf6H40VHg7mItOMjXdzY';let ARM=[];try{ARM=JSON.parse(localStorage.getItem('squad.arm')||'[]')}catch(e){}
+const armN=v=>String(v||'').replace(/[\s"'`׳״]/g,'');
+async function armPull(){try{const r=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+ARM_ID+'/values/'+enc('נשקים!A2:I2000')+'?valueRenderOption=FORMATTED_VALUE',{headers:{'Authorization':'Bearer '+TOK}});if(!r.ok)return;const j=await r.json();ARM=(j.values||[]).map(x=>({w:armN(x[0]),n:armN(x[3]),st:String(x[5]||'').trim(),t:String(x[7]||'').trim()})).filter(x=>x.st);try{localStorage.setItem('squad.arm',JSON.stringify(ARM))}catch(e){}render()}catch(e){}}
+function wlOf(s){const man=s.wl||'';if(man==='מזוכה')return{v:man,src:'man'};const w=armN(s.weapon),n=armN(s.n);const c=ARM.filter(x=>(w&&x.w)?(x.w===w&&(!x.n||x.n===n)):(x.n&&x.n===n));if(c.length){c.sort((a,b)=>b.t.localeCompare(a.t));const x=c[0],v=x.st==='מאופסן'?'מאופסן':x.st==='הוצא'?'על הלוחם':'';if(v)return{v,src:'arm',t:x.t}}return{v:man,src:'man'}}
+const wlTxt=s=>{const o=wlOf(s);return o.v+(o.src==='arm'?' (מהנשקייה'+(o.t?' · '+o.t.slice(5,16):'')+')':'')};
 async function sync(){
   if(DEMO)return;
   if(syncing){again=true;return}
   if(!hasTok()){status('off');render();return}
   syncing=true;status('busy');
-  try{await ensureTabs();await flush();await pull();LASTERR='';status('ok')}
+  try{await ensureTabs();await flush();await pull();LASTERR='';status('ok');armPull()}
   catch(e){status('off');LASTERR=e.message==='noauth'?'':e.message;if(e.message!=='noauth')toast('שגיאת סנכרון: '+e.message.slice(0,60))}
   syncing=false;try{$('#ls').textContent=LAST?new Date(LAST).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):'';$('#dot').title='סנכרון אחרון: '+(LAST?new Date(LAST).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'-')}catch(e){}render();
   if(again){again=false;scheduleFlush()}
@@ -250,7 +255,7 @@ const XFV=()=>XF;
 function xsel(){const k=XFV().filter(f=>UI.exp[f[0]]);return k}
 function xcols(){const f=xsel();const cs=UI.exp.cont?C():[];
   const head=['שם'].concat(f.map(x=>x[1])).concat(cs.map(c=>c.t));
-  const rows=SA().map(s=>[s.n].concat(f.map(x=>x[0]==='att'?(s.att?'נוכח':''):(s[x[0]]||''))).concat(cs.map(c=>{const m=mark(c.t,s.n);return m?((m.done?'כן':'')+(m.note?(m.done?' - ':'')+m.note:'')):''})));
+  const rows=SA().map(s=>[s.n].concat(f.map(x=>x[0]==='att'?(s.att?'נוכח':''):(x[0]==='wl'?wlOf(s).v:(s[x[0]]||'')))).concat(cs.map(c=>{const m=mark(c.t,s.n);return m?((m.done?'כן':'')+(m.note?(m.done?' - ':'')+m.note:'')):''})));
   return{head,rows}}
 function xtext(){const{head,rows}=xcols();const multi=head.length>2;
   return rows.map(r=>multi?r[0]+' | '+r.slice(1).map((v,i)=>head[i+1]+': '+(v||'-')).join(' | '):r[0]+' - '+(r[1]||'-')).join('\n')}
@@ -379,7 +384,7 @@ function vSoldier(){
   let h=`<div class="top"><button class="back" id="back">›</button><h2>${esc(s.n)}</h2>${ed?`<button class="btn" id="svs">שמור</button><button class="btn sec" id="cnl">בטל</button>`:`<button class="btn sec" id="edt">✏️ עריכה</button>`}</div>`;
   h+=s.at?`<div class="muted" style="margin:-4px 2px 8px">עודכן לאחרונה: ${esc(s.by||'לא ידוע')} · ${fmtT(s.at)} · <a href="#" data-slog="${s.id}">היסטוריה</a></div>`:`<div class="muted" style="margin:-4px 2px 8px"><a href="#" data-slog="${s.id}">היסטוריית שינויים</a></div>`;
   if(!ed){
-    h+=`<div class="card">`+[['פק"ל',pkParse(s.pakal).join(', ')],['נשק (מספר)',s.weapon],].concat(pkParse(s.pakal).includes('קלע')?(s.sight?[['כוונת (מספר)',s.sight]]:[]).concat(s.sm?[['דגם כוונת',s.sm]]:[],[["כוונת טריג'יקון (מספר)",s.trij],['כוונת אקילה (מספר)',s.aq]]):[['כוונת (מספר)',s.sight],['דגם כוונת',s.sm]].concat(s.trij||s.aq?[["כוונת טריג'יקון (מספר)",s.trij],['כוונת אקילה (מספר)',s.aq]]:[]),[['מספר אישי',s.pid],['מיקום נשק',s.wl]]).map(f=>`<div class="kv"><span>${f[0]}</span><b>${esc(f[1])||'-'}</b></div>`).join('')+`</div><div class="card"><span class="muted">ציוד חתום</span><div class="pre">${esc(s.equip)||'-'}</div></div>`;
+    h+=`<div class="card">`+[['פק"ל',pkParse(s.pakal).join(', ')],['נשק (מספר)',s.weapon],].concat(pkParse(s.pakal).includes('קלע')?(s.sight?[['כוונת (מספר)',s.sight]]:[]).concat(s.sm?[['דגם כוונת',s.sm]]:[],[["כוונת טריג'יקון (מספר)",s.trij],['כוונת אקילה (מספר)',s.aq]]):[['כוונת (מספר)',s.sight],['דגם כוונת',s.sm]].concat(s.trij||s.aq?[["כוונת טריג'יקון (מספר)",s.trij],['כוונת אקילה (מספר)',s.aq]]:[]),[['מספר אישי',s.pid],['מיקום נשק',wlTxt(s)]]).map(f=>`<div class="kv"><span>${f[0]}</span><b>${esc(f[1])||'-'}</b></div>`).join('')+`</div><div class="card"><span class="muted">ציוד חתום</span><div class="pre">${esc(s.equip)||'-'}</div></div>`;
   }else{
     h+=`<div class="card"><label style="margin-top:0">שם</label><input data-fld="n" value="${esc(D.n)}">
   <label>פק"ל</label>${(()=>{const k=pkSplit(D);return PK.map(p=>`<label class="xl"><input type="checkbox" data-pk="${p}" ${k.on.includes(p)?'checked':''}> ${p}</label>`).join('')+`<label>אחר (טקסט חופשי)</label><input data-pko value="${esc(k.other.join(', '))}">`})()}
